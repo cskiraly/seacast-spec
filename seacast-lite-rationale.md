@@ -463,7 +463,8 @@ forward (§8.1).
 range. A peer's outcome can depend on it: `GUARD_GRACE` decides when a peer that has sent no HAVE is
 pushed last, and a peer's asks need the answers `GOSSIP_RETRANSMISSION` allows. So can the group's
 diffusion (`R` at the source, `GROUP_TTL`, `LIVE_WINDOW`), or the node's own state and standing
-with its peers (`LIVE_WINDOW`, `TOMBSTONE_TTL`). `PROMISE` and `PARK_TTL` are defaults, although
+with its peers (`LIVE_WINDOW`, `TOMBSTONE_TTL`), or what a node learns of an honest peer's holdings
+and ties before their block (`MAX_PENDING_GROUPS`). `PROMISE` and `PARK_TTL` are defaults, although
 they decide how a node treats a peer: a parked peer is only not asked, except once more per chunk
 by the last resort, and its pushes and the node's answers to it go on (§6.1). A promise that falls
 due too soon costs the node that sets it a provider for the group, and can bring the last resort's
@@ -606,6 +607,22 @@ rerun does as this document does, the entry says so.
 - *The sender counts as a holder* in a forwarding node's budget (§5.2), so R = 2 means one further push per
   received chunk. This is what was measured. The sender is also excluded from the candidates here;
   in the code it could take a budget slot and then be skipped, which is rare.
+
+- *The guard at 200 ms.* The tuning of November 2026 (v0.5's rules, two networks of 500 nodes
+  with no faulty node, virtual time) logged the guard's demotions (§5.3) at `GUARD_GRACE` = 200 ms.
+  With no faulty node, every demotion was of an honest peer. Counted per pusher, peer and group,
+  summed over a network's 500 nodes and averaged over the payloads of a setting's runs, six a run,
+  the first included, they came to 0 to 28.6 a payload at the settings it chose by size (R = 6 at a
+  `UNIT` of 4 KiB up to 128 KiB, the harness's default settings from 256 KiB to 2 MiB, R = 2 at a
+  `UNIT` of 32 KiB at 4 MiB): none at 32 KiB in any setting run, and the most at 4 MiB on both
+  networks. One run of the setting chosen at 4 MiB, on the network with datacenters, averaged 63.7
+  over its six payloads. The logs count
+  demotions, not their causes. Two can contribute: pushes waiting in the pusher's queue while the
+  clock runs, and round trips above 200 ms, which about 8 to 9 % of node pairs have in the six
+  simulated networks checked. The harness's guard took the same proof as this document's, a HAVE
+  from the peer for the group. The harness's nodes sent their HAVEs on arrival, with no validation,
+  to the mesh and, as the acknowledgement, to the pusher, where this document's send them after
+  level 1 (§4.2). Whether a demotion delayed any node's completion was not measured.
 
 - *Control waits behind the window.* While chunks are queued to a peer, that peer's IHAVE, IWANT,
   GRAFT and PRUNE on the normal lane wait for a slot, though they do not keep it. A writer waiting

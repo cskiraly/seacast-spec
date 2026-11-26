@@ -1829,9 +1829,10 @@ A node checks a message's shape before it allocates state for it.
 | IHAVE handling | `MAX_IHAVE_MESSAGES` IHAVE-bearing frames per peer and heartbeat, and `MAX_IHAVE_LENGTH` ids asked of the peer in reply to its IHAVEs per heartbeat | the peer's further announcements are recorded, and what the node would ask of it waits for the next heartbeat (§4.4) |
 | per-peer queue | client-chosen, shared by both lanes | a new entry is dropped, urgent control included: urgency orders dispatch, not admission. A dropped HAVE costs its window slot a timeout |
 
-`MAX_PENDING_GROUPS`, the deferred store's sizes and the two IHAVE limits are the client's to set,
-and so are the offers' 16 and 256. §8.3 gives defaults for the IHAVE limits and the offers; what
-this document fixes is the behaviour at the limit. Every offer for an admitted group is kept
+`MAX_PENDING_GROUPS` is each node's to set, within the bound §8.3 gives. The deferred store's sizes
+and the two IHAVE limits are the client's to set, and so are the offers' 16 and 256. §8.3 gives
+defaults for the IHAVE limits and the offers; what this document fixes is the behaviour at the
+limit. Every offer for an admitted group is kept
 (§6.1): per peer at most (`MAX_PENDING_GROUPS` + the live groups) × 1 KiB of `offered`, the same
 order as `peer_has`.
 Chunks are deduplicated by id and, once accepted, by index: only one content per index can pass
@@ -1869,10 +1870,11 @@ versions and code, N = 2K for a coded group, the tree and the ids.
 | name | bound | value | card | why |
 |---|---|---|---|---|
 | `R`, `R_FAST` | at least 1 | 2, 6 | 3, 11, 17 | a source with `R` = 0 pushes nothing, and at `SOURCE_OFFERS = ACK` offers its mesh no chunk, since §5.1's offers then wait for a chunk's acknowledgement: only a peer that joins its mesh (§5.4), or heartbeat gossip outside it (§6.4), is offered anything, so the group's diffusion may never start. §5.3's guard also reads the first push to a peer, which a budget of 0 never makes. 2: the coded group needs less fan-in; 3 without the code at 1 MiB. 6: the knee, beyond which receivers' downlinks bind |
-| `GUARD_GRACE` | longer than a push takes to leave this node's queue and reach the peer, plus the peer's first HAVE coming back: about the round trip to the peer where queues are short | 200 ms | 16 | so that an honest peer is not demoted before its first HAVE can arrive (§5.3). A peer whose copies wait for their block sends no HAVE until it installs (§4.2), and one whose queue to this node is full can drop its HAVE (§8.2): either can be demoted meanwhile, until its first HAVE |
+| `GUARD_GRACE` | longer than a push takes to leave this node's queue and reach the peer, plus the peer's first HAVE coming back: about the round trip to the peer where queues are short | 200 ms | 16 | so that an honest peer is not demoted before its first HAVE can arrive (§5.3). A peer whose copies wait for their block sends no HAVE until it installs (§4.2), and one whose queue to this node is full can drop its HAVE (§8.2): either can be demoted meanwhile, until its first HAVE. The clock starts at a push counted to the peer for the group while the peer's entry for the group is empty (`note_push`, §5.2): a forwarding node counts a push once it is queued, and the source as it plans it, before queueing. So that push's wait in this node's queue counts against the peer: 200 ms meets the bound only where that wait, the push's delivery and the HAVE's return add up to under 200 ms. When the candidates have to be ranked, a peer the guard demotes goes to the back (§5.3). The measured runs recorded demotions of honest peers at 200 ms (`seacast-lite-rationale.md` §9); what they cost in completion was not measured |
 | `GOSSIP_RETRANSMISSION` | at least 3 | 3, stock gossipsub | – | while its park and the last resort's count last, §6.1's rules ask a provider for a chunk at most twice before the root its copies name installs, and leave its third answer for after the switch to that block (`seacast-lite-rationale.md` §6.1) |
 | `GROUP_TTL` | at least 7 heartbeats and the seen cache's lifetime, after the group's last chunk or its completion | not fixed | – | so that a group outlives its diffusion. That is not assured: a decode, which this document does not bound, can outlast the group (§4.6), as can what is still queued for it (§7.2), and the live window can end the group sooner (§8.1) |
 | `LIVE_WINDOW` | more slots than a group needs to reach every honest node from the start of its slot (the block's propagation, the group's diffusion, the clock disparity), and no more than a node can keep groups, tombstones and deferred chunks for (§8.2 bounds the groups not yet tied to a block) | not fixed | – | diffusion's deadline; an expired group never comes back (§8.1) |
+| `MAX_PENDING_GROUPS` | per peer, at least the larger of two counts, both over the live window and with room for equivocation: the most groups an honest peer can name at once in HAVEs, IHAVEs and deferred chunks before their blocks install, and the most (root, group) pairs its waiting copies can tie (§4.2), where two blocks that commit the same group take a place each | not fixed | – | beyond the limit of unknown groups, the peer's HAVEs, offers and deferred copies of its further groups are ignored; beyond the limit on ties alone, a copy ties nothing and can still be kept (§4.2, §8.2). Whether this node learns those holdings again depends on what the peer sends later, which is not assured: once a peer has claimed a group whole, at its K-th chunk (§4.6), it sends a HAVE for the group only as an acknowledgement (§4.2). The no-stall models assume that §8.2's limits admit the one group modelled, its ties included (`formal/veil/README.md`) |
 | `TOMBSTONE_TTL` | only where groups have no slot: more than a queued HAVE can wait, plus a frame's time to its peer, plus the peer's `HAVE_TTL` and one of its heartbeats, after the expiry; a deployment that relies on it states these (§8.1) | not fixed | – | the tombstone outlasts the node's claims (§8.1) |
 
 **Defaults.** `UNIT` is the builder's: receivers check the group a cut gives, not the value (§1).
@@ -1969,7 +1971,8 @@ The document's terms, each with the section that defines it.
 - **level 1, 2, 3**: the three levels of validation: a chunk's authenticity, the code's
   consistency, the application's checks (§3).
 - **limit**: two kinds. §8.3's limits are the same at every node: a descriptor, chunk or bitmap
-  beyond one is invalid. §8.2's limits on a node's own state are the client's to set, and the
+  beyond one is invalid. §8.2's limits on a node's own state are the client's to set, except
+  `MAX_PENDING_GROUPS`, which each node sets within a bound (§8.3), and the
   document fixes what a node does at them.
 - **live window**: the slots a node works on; a group whose slot has left it is out for good (§8.1).
 - **owed**: an offer that a full queue refused, or one that takes the place of a push that was
