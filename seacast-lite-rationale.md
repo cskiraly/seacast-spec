@@ -497,7 +497,10 @@ rerun does as this document does, the entry says so.
   (design A). The harness writes the index of a WANT string big-endian, in versions 1 and 4 of its
   strings, where section 2 has it little-endian; the index takes four bytes in either order.
 
-- *K was fixed at 64* rather than derived from `UNIT`. At 1 MiB and the default `UNIT` both give 64.
+- *K was a setting of the run* in the rerun of Figures 4 and 5, the runs over payload sizes of
+  November 2026 and their tuning (*The push degree by payload size*, below). The harness took a
+  chunk count from them, not a `UNIT`, and they set it as §1 derives K, to the payload's size over
+  `UNIT`: 64 at 1 MiB and the default `UNIT`.
   The codec allowed up to 16384 chunks, more than a HAVE bitmap can name; §1 caps a group at 8192.
 
 - *No decode.* Completion was counted at K distinct received chunks, where the decode claim went
@@ -568,7 +571,37 @@ rerun does as this document does, the entry says so.
   library's behaviour, not by a rule, and the harness's per-peer queue held the backlog.
 
 - *The push degree by payload size.* The measured tier 4 runs at R = 2 at 1 MiB, and was swept over
-  sizes with R = 4, 3, 2 by size (4 at 128 KiB). This document fixes no rule by size (§8.3).
+  sizes with R = 4, 3, 2 by size (4 at 128 KiB). A tuning of November 2026 then chose one setting
+  per size for two networks of 500 nodes with no faulty node: the all-home network, every node at
+  50 Mbps up and 100 down, and the same with a fifth of its nodes, the builder among them, in
+  datacenters at 1 Gbps. Its runs had v0.5's rules; virtual time, with no CPU charged for coding;
+  for the coded groups reported here, the Leopard library's Reed–Solomon code over GF(2⁸), rather
+  than §1's; and payloads that compress to about 0.71 to 0.72 of their size, where mainnet's whole
+  beacon blocks of 10 to 16 September 2026 compressed to about 0.41 at the median. The settings
+  chosen, with two figures from the first payload of the 14 or 16 runs read for each: K times its
+  chunk, at the median over the runs, which estimates its compressed length to within K bytes, and
+  the largest of its chunks over the runs:
+
+  | payload | `UNIT` | R | K | N | estimated compressed length (K × chunk) | largest first-payload chunk |
+  |---|---|---|---|---|---|---|
+  | 32 KiB | 4 KiB | 6 | 8 | 16 | 23,368 B | 2,921 B |
+  | 64 KiB | 4 KiB | 6 | 16 | 32 | 46,912 B | 2,932 B |
+  | 128 KiB | 4 KiB | 6 | 32 | 64 | 93,984 B | 2,937 B |
+  | 256 KiB | 16 KiB | 4 | 16 | 32 | 188,176 B | 11,761 B |
+  | 512 KiB | 16 KiB | 3 | 32 | 64 | 375,392 B | 11,731 B |
+  | 1 MiB | 16 KiB | 2 | 64 | 128 | 746,304 B | 11,661 B |
+  | 2 MiB | 16 KiB | 2 | 128 | 256 | 1,493,504 B | 11,668 B |
+  | 4 MiB | 32 KiB | 2 | 128 | 256 | 2,983,040 B | 23,305 B |
+
+  From 256 KiB to 2 MiB these are the settings the harness ran by default. At 32 to 128 KiB they
+  replace its R = 4 at a `UNIT` of 16 KiB, and at 4 MiB its plain group in 16 KiB chunks. At those
+  four sizes the chosen setting was faster on every seed, 7 to 16, on both networks: the time by
+  which 99 % of the nodes complete, at the median over a run's five payloads after the first, was
+  shorter by 10 to 22 %, at the median of the seeds' paired changes. The bytes a node received, the
+  mean over the nodes at the median over the same five payloads, rose by 29 to 45 % at 32 to
+  128 KiB, and changed by under 3 % at 4 MiB on each network, again at the median of the seeds'
+  paired changes. `R_FAST` was 6 in the chosen settings and their defaults. They are measurements,
+  not values to set: this document fixes no rule by size (§8.3).
 
 - *The sender counts as a holder* in a forwarding node's budget (§5.2), so R = 2 means one further push per
   received chunk. This is what was measured. The sender is also excluded from the candidates here;

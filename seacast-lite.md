@@ -1906,9 +1906,15 @@ of §6.1's could be read as values:
 | `PUSH_TTL` | 6 heartbeats after the last push | 16 | the message cache's length |
 | heartbeat, mesh, cache | 700 ms, D = 8, 6 / 3 heartbeats | – | Prysm's gossipsub settings |
 
-**Open: the push degree against payload size.** R is 2 at 1 MiB. The rule should be keyed on K
-rather than on the uncompressed size, and is not yet fixed. §9 says which degrees the measurements
-used at other sizes.
+**Open: the push degree against payload size.** Each node sets `R` within its bound (above); the
+reference value, 2, is the one measured at 1 MiB. This document gives no degree by size and no key
+for one. Whether a later version does, and by what key, is not decided. K alone would not carry
+the settings measured by size (`seacast-lite-rationale.md` §9): there, K = 16 and K = 32 each take
+two degrees, at chunks of about 2.9 KB and of about 11.7 to 11.8 KB. A forwarding node sees the
+descriptor, which gives a coded group's compressed length and chunk size, and so its K, but not the
+uncompressed size or `UNIT`. The measured payloads compress to about 0.71 to 0.72 of their size,
+and the settings are not shown to carry over to payloads that compress as mainnet's do.
+`seacast-lite-rationale.md` §9 reports them as measured, not as values to set.
 
 ## 9. As measured: where the research implementation differs
 
