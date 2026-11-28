@@ -17,14 +17,19 @@ and **Removed**). The detailed notes of every release up to v0.10.8 are in
 ## After v0.13.0-rc.1 — not yet released
 
 The rules and their reasons are now in separate files, and the move changed no rule. One rule is
-new: a lower bound on `MAX_PENDING_GROUPS`. Every digest of `toy/check.py` is as it was, under
-either document.
+new: a lower bound on `MAX_PENDING_GROUPS`. An Open now lets a connection's close count as the
+window's timeout. Every digest of `toy/check.py` is as it was, under either document.
 
 - **`MAX_PENDING_GROUPS` has a lower bound,** stated in words. Each node still sets the value, now
   within that bound. `seacast-lite.md` §8.3 gives the bound as a row: per peer, at least the larger
   of two counts over the live window, the most groups an honest peer can name before their blocks
   install, and the most (root, group) pairs its waiting copies can tie. In `seacast.md`, where the
   one value caps three counts, §6.3 states its bound on each, §4.5's floor for WANTs among them.
+- **A connection's close may count as the window's timeout.** The Open on a chunk that is never
+  acknowledged (`seacast.md` §4.7, `seacast-lite.md` §5.1) now says that an implementation may
+  count a connection's close as the timeout of each copy still in flight on it, which acknowledges
+  the chunk at the close. Otherwise no rule bounds how long such a chunk waits for its
+  acknowledgement, as before.
 - **Each document has a rationale file.** `seacast-lite.md` and `seacast.md` keep their rules,
   settings, definitions, code and Opens, under the same section numbers. The reasons behind the
   rules, and their history, are now in [`seacast-lite-rationale.md`](seacast-lite-rationale.md) and
