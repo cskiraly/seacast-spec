@@ -16,9 +16,15 @@ and **Removed**). The detailed notes of every release up to v0.10.8 are in
 
 ## After v0.13.0-rc.1 — not yet released
 
-The rules and their reasons are now in separate files. No rule changed, and every digest of
-`toy/check.py` is as it was, under either document.
+The rules and their reasons are now in separate files, and the move changed no rule. One rule is
+new: a lower bound on `MAX_PENDING_GROUPS`. Every digest of `toy/check.py` is as it was, under
+either document.
 
+- **`MAX_PENDING_GROUPS` has a lower bound,** stated in words. Each node still sets the value, now
+  within that bound. `seacast-lite.md` §8.3 gives the bound as a row: per peer, at least the larger
+  of two counts over the live window, the most groups an honest peer can name before their blocks
+  install, and the most (root, group) pairs its waiting copies can tie. In `seacast.md`, where the
+  one value caps three counts, §6.3 states its bound on each, §4.5's floor for WANTs among them.
 - **Each document has a rationale file.** `seacast-lite.md` and `seacast.md` keep their rules,
   settings, definitions, code and Opens, under the same section numbers. The reasons behind the
   rules, and their history, are now in [`seacast-lite-rationale.md`](seacast-lite-rationale.md) and
@@ -36,6 +42,18 @@ The rules and their reasons are now in separate files. No rule changed, and ever
 - Three passages no longer say that gossipsub or its Partial Messages Extension is the deployed path:
   `seacast.md` §0, `seacast-bindings.md` §5, and the reason behind `seacast.md` §7, now in
   `seacast-rationale.md` §7.
+- The push degree stays each node's to set within `R`'s bound, with 2, the value measured at 1 MiB,
+  as the reference. `seacast-lite.md` §8.3's Open on the degree by payload size no longer says that
+  it should be keyed on K: no degree or key by size is given, and whether a later version gives
+  one is not decided. `seacast-lite-rationale.md` §9 reports the settings a tuning of
+  November 2026 chose for eight payload sizes, from 32 KiB to 4 MiB, as measurements, not values
+  to set.
+- `GUARD_GRACE` keeps 200 ms. Its row in `seacast-lite.md` §8.3 now says where its clock starts, at
+  a push counted to the peer while its entry for the group is empty (`note_push`, §5.2), so
+  the push's wait in this node's queue counts against the peer. 200 ms meets the bound only where
+  that wait, the push's delivery and the HAVE's return add up to under 200 ms.
+  `seacast-lite-rationale.md` §9 reports the demotions of honest peers that the measured runs
+  recorded at 200 ms.
 
 ## v0.13.0-rc.1 — 2026-11-25
 
