@@ -2145,7 +2145,9 @@ the chunk only once a peer has asked for it and the source's answer is acknowled
 offered the chunk in place of its push, at a join (`join_push`, §4.1) or, for a type whose
 `ANNOUNCE_EXTRA` is `SAMPLE`, by heartbeat gossip outside its relations (§4.8), or a peer that asks
 without an offer, by the source's custody or as a routed request (§4.5, §4.10). No rule bounds
-that wait within the group's lifetime. At `PUBLISH` the chunk is offered at publish.
+that wait within the group's lifetime. An implementation may count a connection's close as the
+timeout of each copy still in flight on it (§4.11), which acknowledges the chunk at the close. At
+`PUBLISH` the chunk is offered at publish.
 
 **A source's links in a family it does not custody.** A proposer holds every column of its block but
 custodies few of them (§1.3), and no rule forms a relation in a family a node has no duty in. A

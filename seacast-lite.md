@@ -990,8 +990,9 @@ the source is in: a copy delivered before its connection closed and forwarded, a
 decode claim, which names every chunk of a coded group (§4.2, §4.6). Until then the source
 announces the chunk only once a peer has asked for it, offered it in place of its push (§5.2), at
 a join (§5.4) or by heartbeat gossip outside the mesh (§6.4), and the source's answer is
-acknowledged. No rule bounds that wait within the group's lifetime. At `PUBLISH` the chunk is
-announced at publish.
+acknowledged. No rule bounds that wait within the group's lifetime. An implementation may count a
+connection's close as the timeout of each copy still in flight on it (§7.1), which acknowledges the
+chunk at the close. At `PUBLISH` the chunk is announced at publish.
 
 ### 5.2 A node forwards [c3, c4, c11, c17]
 
