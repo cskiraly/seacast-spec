@@ -8,17 +8,17 @@ satisfies the model's properties.
 ## What the package proves and assumes
 
 - **`Refine/`** relates the twin's side of the asking path of §6.1 to the model. `AskInterp.lean` defines an
-  interpreter that answers the twin's questions from fixed functions. `RetryAsk.lean` defines an
-  abstraction, `alpha`, from the state of the twin at one node and one chunk to the state of the model.
-  Theorems show that a retry timer firing in the twin (`retry_offer`), read through `alpha`, is a step of the
-  model's generated transition `retryAsk` or `retryNoop`, and that a promise falling due (`promise_due`) is the
-  model's `promiseDue` or `parkOther` (`PromiseDue.lean`). A firing that changes the abstraction is one of these
-  named transitions. A retry timer firing for a key of another chunk, or a promise of another group falling due,
-  leaves the abstraction as it was, and the theorems take such a step as the model's `stutter`
-  (`retryFire_asks_is_next_for`, `promiseDue_handler_is_next_for`). `Controls.lean` and the `…_applies`
-  theorems apply the statements to concrete states, so that their hypotheses are shown to hold together.
+  interpreter that answers the twin's questions from fixed functions. `RetryAsk.lean` defines an abstraction,
+  `alpha`, from the state of the twin at one node and one chunk to the state of the model. Theorems show that a
+  retry timer firing in the twin (`retry_offer`), read through `alpha`, is a step of the model's generated
+  transition `retryAsk` or `retryNoop`, and that a promise falling due (`promise_due`) is the model's `promiseDue`
+  or `parkOther` (`PromiseDue.lean`). A firing that changes the abstraction is one of these named transitions. A
+  retry timer firing for a key of another chunk, or a promise of another group falling due, leaves the abstraction
+  as it was. The theorems take such a step as the model's `stutter` (`retryFire_asks_is_next_for`,
+  `promiseDue_handler_is_next_for`). `Controls.lean` and the `…_applies` theorems apply the statements to concrete
+  states, so that their hypotheses are shown to hold together.
 - **`Carry/`** carries the model's safety clause along a run of the twin. A run is a finite sequence of steps, of
-  three kinds that `Carry/Run.lean` defines. A covered step is a retry timer firing in one of four ways; for each
+  three kinds that `Carry/Run.lean` defines. A covered step is a retry timer firing in one of four ways. For each
   way, a theorem of `RetryAsk.lean` proves what the firing does, and the step carries that theorem's hypotheses. A
   step of the second kind leaves the abstraction as it was. A step of the third kind is any other change, under
   the hypothesis that the abstraction satisfies `Invariants` after it. A promise falling due enters a run as a
@@ -31,7 +31,7 @@ satisfies the model's properties.
 **The package takes these as hypotheses and does not prove them:**
 - **The Veil model's own preservation statements**, for those four actions and for the initializer, are
   hypotheses. `Carry/Fv.lean` states them as five structures, with a field for each clause of `Invariants`. They
-  are the statements that `formal/veil` proves after `#gen_spec`; this package does not build those proofs (see
+  are the statements that `formal/veil` proves after `#gen_spec`. This package does not build those proofs (see
   "The link to `formal/veil`" below).
 - **After every step of the third kind other than a promise falling due, `Invariants` is assumed again.** The
   package covers four of the model's 31 actions: `retryAsk` and `retryNoop` through the covered steps, and
@@ -44,7 +44,7 @@ satisfies the model's properties.
 - anything about a step of the third kind beyond the hypothesis named above;
 - **the correspondence of `stop`.** The model's `stop` is a node's decode claim. In the twin, `claim_group` sets
   `stop_pull` for that claim, `drop_group` sets it for a group found invalid, and `publish` sets it for the
-  source's own group; nothing clears `stop_pull`. Whether the model's `stop` also means the last two cases is
+  source's own group. Nothing clears `stop_pull`. Whether the model's `stop` also means the last two cases is
   open.
 
 ## The link to `formal/veil`
@@ -57,7 +57,7 @@ that follow them in `formal/veil`, which take a long build. So this package does
   line and `end NoStallEquiv`;
 - `QuietRanking.lean`: the whole of `../veil/QuietRanking.lean`.
 
-Do not edit these files; remake them from `formal/veil` by the rules above. `checks/veil-link.sh` checks each file
+Do not edit these files. Remake them from `formal/veil` by the rules above. `checks/veil-link.sh` checks each file
 byte for byte against the text it must have. It also checks that the three `lean-toolchain` files are equal, and
 that the `lake-manifest.json` of this package matches that of `formal/veil`, package for package, with one package
 more: the twin (`spectwin` at `../twin`). The three other checks below run `veil-link.sh` first and fail if it
