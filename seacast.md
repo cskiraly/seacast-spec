@@ -402,8 +402,8 @@ makes two groups, one for each block root, each under its own signature. A node 
 first. When a header passes, the node records its slot and proposer. It then ignores a later header
 for them until the slot leaves the live window. That record is the header's own. If it shared the
 block topic's record of the first block, the whole block would then be ignored on the block topic.
-Two different, validly signed headers of one slot from one proposer are evidence for a proposer
-slashing, if the proposer is slashable.
+Two validly signed headers of one slot from one proposer, with different block roots, are evidence
+for a proposer slashing, if the proposer is slashable.
 
 **The header travels once on each link, ahead of the first slice.** A node sends the header on the
 urgent lane, ahead of the first slice it sends on a link. It does not send it to a peer known to
@@ -417,8 +417,8 @@ payload chunk before its block. A node holds such slices up to its limits and dr
 slot.
 
 **Recovery fetches the whole block.** A header whose slices are still incomplete after a wait falls
-back to the fetch of the whole block by root. So does a group whose header is still missing after a
-wait. Whichever completes the block first ends the other's work.
+back to the fetch of the whole block by root. Whether a group whose header is still missing does the
+same is open (below). Whichever completes the block first ends the other's work.
 
 **The proposer publishes the header first, then the slices.** The proposer publishes the header
 ahead of the slices, as the link rule above sends it. It publishes the slices as any source publishes
@@ -427,15 +427,17 @@ proposer's push degree is open (§6.3), and 2 is currently recommended in this d
 whose configured uplink is at least the striping threshold (`STRIPE_UPLINK`) chooses them among all
 its links for the type. A slower one chooses them among its relation peers, or among its links where
 it has none (`source_pool`, §4.7). In a network where some nodes don't run the type, the proposer
-also publishes the whole block on the block topic. In such a network, a node that completes the
-slices first forwards the rebuilt block whole, once.
+also publishes the whole block on the block topic. In such a network, a node that rebuilds the
+block before the whole block reaches it forwards it whole, once, after the block topic's checks
+admit it.
 
-**Five points are open in this draft.**
+**Six points are open in this draft.**
 
-- *A header that can't be judged yet.* The block topic's checks ignore a block from a slot ahead, or
-  one whose parent or parent payload has not been seen. A header dropped that way does not come
-  again on that link. A resume path would hold it within the node's limits, and check it again when
-  what it lacked arrives.
+- *A header that can't be judged yet.* The block topic's checks ignore a block from a slot ahead,
+  one whose parent has not been seen, or one whose parent is full and its payload not yet verified.
+  A header dropped that way does not come again on that link. A resume path would hold it within the
+  node's limits, and check it again when what it lacked arrives. Whether a header that fails a
+  check counts against its sender, as a slice that fails does, is open too.
 - *Held slices.* §4.2's bounded store, its limits and `on_header_validated` name the payload and
   cells only. Which limits hold a slice before its header, and how a passing header releases it, are
   open.
@@ -443,11 +445,14 @@ slices first forwards the rebuilt block whole, once.
   and no message asks for a header. So a node that is only offered a group cannot ask for it. A node
   could also send the header ahead of its first offer on a link, or such a node could rely on
   recovery.
-- *Recovery.* Its two waits have no name or value. A group whose header is missing is known only
-  from slices or offers that no node has checked. Recovery could be limited to roots that a passing
-  header or the node's sync names.
+- *Recovery.* Its waits have no name or value. A node that holds slices or offers of a group, but
+  not its header, knows the group's root only from them, and can't check them without the header.
+  Recovery could be limited to roots that a passing header or the node's sync names.
 - *The type's settings.* §6.2 has no row for this type, so its interest, duty, announcements and
   completion are not given.
+- *Its bindings.* `seacast-bindings.md` doesn't yet give the type a number, a slice message or the
+  header's bytes. On the gossipsub binding a router forwards a message to every peer alike
+  (`seacast-bindings.md` §4), so a header can't go once on each link there.
 
 ## 2. Messages
 
@@ -2822,7 +2827,7 @@ cross-fill ones under the row setting, the last by `check.py --doc seacast`.
 | `UNIT` | 16 KiB, one value for every node of a network. Any 32 × 2^j bytes that divides `MAX_STARK_PROOF_SIZE` into at most 8,192 slices would work the same way | 512 leaves; each halving adds one hash to the branch. A receiver derives K, each slice's length and the branch length from it, so it is not a sender's choice. The bindings' bitmap holds 8,192 indices |
 | branch length | `log2(MAX_STARK_PROOF_SIZE / UNIT)`: 6 at 16 KiB | at `MAX_STARK_PROOF_SIZE` = 2^20 the proof's tree has 2^15 leaves of 32 bytes |
 | `MAX_INDICES` | `MAX_STARK_PROOF_SIZE / UNIT`: 64 at 16 KiB | the most slices a proof has; it bounds a WANT's index before the header gives K (§4.5) |
-| `MAX_HEADER_SIZE` | one value for every node of a network: a proposer cuts by it and a receiver rejects by it. A network sets it at least as large as the header of a block that carries the most attestations, with no slashing and no parent execution request, at its validator count. Each attestation's voter bits (`aggregation_bits`) hold a bit for each member of the committees it names, at most all of its slot's. So the bound grows with the validator count. With the most attestations, 16 (`MAX_ATTESTATIONS_PQ`), at 31,250 validators a slot, the header is about 71 KB. That is a million validators in all. A client prototype uses 64 KiB, which meets the bound at a devnet's validator count but not at a million | slashings and parent execution requests add to a header, and an attester slashing carries two proofs of up to `MAX_STARK_PROOF_SIZE` each. A block whose header is over the limit goes whole |
+| `MAX_HEADER_SIZE` | one value for every node of a network: a proposer cuts by it and a receiver rejects by it. A network sets it at least as large as the header of a block that carries the most attestations and the most blob commitments, with no slashing and no parent execution request, at its validator count. Each attestation's voter bits (`aggregation_bits`) hold a bit for each member of the committees it names, at most all of its slot's. So the bound grows with the validator count. With the most attestations, 16 (`MAX_ATTESTATIONS_PQ`), at 31,250 validators a slot, the header is about 71 KB before the bid's blob commitments. That is a million validators in all. Each commitment adds 48 bytes, up to the blob limit of the block's epoch. A client prototype uses 64 KiB, which meets the bound at a devnet's validator count but not at a million | slashings and parent execution requests add to a header, and an attester slashing carries two proofs of up to `MAX_STARK_PROOF_SIZE` each. A block whose header is over the limit goes whole |
 | `R` at the proposer | **Open**: 2 is currently recommended in this draft | most simulations of the block used 2 at a home proposer, which pushes to its mesh, beside forwarding nodes at 4 or 6. A first screen at 100 nodes used 4, striped over about 50 peers. No run compared two values with everything else equal |
 | erasure code | **Open**: none in this draft | a coded form lets any K of N slices rebuild the proof. Its chunks need a coded root under a signature. That root can be a new field in the block body or a second message the proposer signs. The proof can also leave the block, under a commitment in the body. The simulations ran the uncoded form only |
 | `R_NODE` at a forwarding node | **Open**: each node sets it within its bound (`seacast-lite.md` §8.3) | the payload's reference, 2, was measured at 1 MiB, coded (`seacast-lite.md` §8.3's Open). The tuning of November 2026 measured R = 4 at 256 KiB, coded (`seacast-lite-rationale.md` §9). The research harness's simulations of the block set every forwarding node's budget to 4 below 500 Mbps and 6 at or above. A client prototype run on a devnet uses the same values. No other degree was measured for an uncoded group of about 200 KB |

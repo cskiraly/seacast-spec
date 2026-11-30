@@ -23,15 +23,16 @@ also has a draft of a fourth object type, the post-quantum block's proof, for de
 
 - **The post-quantum block's proof is a draft object type** (`seacast.md` §1.7), for devnets of the
   post-quantum consensus specification. Each node sends the block's header, the signed block without
-  its proof, once on each link, ahead of the first slice it sends there. The proof travels uncoded,
-  as its own SSZ slices of one size (`UNIT`), the last one shorter, so that each slice can be
-  checked against the block's signature. A node checks each slice against the header, by its branch
-  to the proof's data root, and forwards it at once. A block with an empty proof, or with a header
-  over the size limit (`MAX_HEADER_SIZE`), travels whole. §1.1's table gives the type's column, and
-  §6.3 gives its values. Several points stay open, and §1.7 and §6.3 list them. An erasure-coded
-  form needs a coded root under a signature. The proposer's push degree is open, with 2 currently
-  recommended in this draft, and so is a forwarding node's. The bindings (`seacast-bindings.md`)
-  don't yet give the type a number, a slice message or the header's bytes.
+  its proof, once on each link whose peer doesn't hold it yet, ahead of the first slice it sends
+  there. The proof travels uncoded, as its own SSZ slices of one size (`UNIT`), of which the last
+  can be shorter, so that each slice can be checked against the block's signature. A node checks
+  each slice against the header, by its branch to the proof's data root, and forwards it at once. A
+  block with an empty proof, or with a header over the size limit (`MAX_HEADER_SIZE`), travels
+  whole. §1.1's table gives the type's column, and §6.3 gives its values. Several points stay open,
+  and §1.7 and §6.3 list them. An erasure-coded form needs a coded root under a signature. The
+  proposer's push degree is open, with 2 currently recommended in this draft, and so is a forwarding
+  node's. The bindings (`seacast-bindings.md`) don't yet give the type a number, a slice message or
+  the header's bytes.
 - **`MAX_PENDING_GROUPS` has a lower bound,** stated in words. Each node still sets the value, now
   within that bound. `seacast-lite.md` §8.3 gives the bound as a row: per peer, at least the larger
   of two counts over the live window, the most groups an honest peer can name before their blocks
