@@ -908,6 +908,20 @@ the column cells little at the median, at one seed (seacast-figures.md, §4.11).
   within the same writer event. The wake before the write could reorder writers' runs that fell at
   the same time, and their frames to different peers.
 
+**A discard wakes the first writer in line** (2026-11-30; until then, an Open of this section).
+
+- *The case.* A writer takes room only if its chosen entry fits: `in_flight + need <= W_BYTES`, or
+  the window is empty (`acquire_room`). The first writer in line that can write may wait with a
+  chunk that does not fit, say 12 KB with about 3 KB free. A discard can then leave it a smaller
+  entry that would fit, say a 2 KB cell. Without the wake, the cell would wait until another event
+  woke the writer, such as an entry queued for its peer, another writer leaving the line, or room
+  that a holding or a window timeout frees.
+
+- *The cost.* A wake that finds nothing new costs that writer one more choice.
+
+- *The check.* `toy/queue_edit_wake_known.py` runs the case, and a control with the window full
+  (`toy/README.md`). A group's expiry is not run: the toy's groups never expire.
+
 ### 4.12 Which entry goes next
 
 #### Rationale

@@ -16,15 +16,23 @@ and **Removed**). The detailed notes of every release up to v0.10.8 are in
 
 ## After v0.13.0-rc.1 — not yet released
 
-The rules and their reasons are now in separate files, and the move changed no rule. One rule is
-new: a lower bound on `MAX_PENDING_GROUPS`. An Open now lets a connection's close count as the
-window's timeout. Every digest of `toy/check.py` is as it was, under either document.
+The rules and their reasons are now in separate files, and the move changed no rule. Two rules are
+new: a lower bound on `MAX_PENDING_GROUPS`, and in `seacast.md`, a wake of the window's first writer
+in line after a discard. `seacast-lite.md` now says that an entry queued for a peer wakes the peer's
+writer, as the toy already did. An Open now lets a connection's close count as the window's timeout.
+Every digest of `toy/check.py` is as it was, under either document.
 
 - **`MAX_PENDING_GROUPS` has a lower bound,** stated in words. Each node still sets the value, now
   within that bound. `seacast-lite.md` §8.3 gives the bound as a row: per peer, at least the larger
   of two counts over the live window, the most groups an honest peer can name before their blocks
   install, and the most (root, group) pairs its waiting copies can tie. In `seacast.md`, where the
   one value caps three counts, §6.3 states its bound on each, §4.5's floor for WANTs among them.
+- **In `seacast.md`, a discard of queued chunks wakes the window's first writer in line,** so a
+  smaller entry the discard leaves can use the free room. This replaces §4.11's Open, "room left
+  unused after a queue edit".
+- **Any entry queued for a peer wakes the peer's writer** (`seacast-lite.md` §7.2), not only an
+  urgent one, as the toy already did. A writer woken during a write chooses when that write
+  completes.
 - **A connection's close may count as the window's timeout.** The Open on a chunk that is never
   acknowledged (`seacast.md` §4.7, `seacast-lite.md` §5.1) now says that an implementation may
   count a connection's close as the timeout of each copy still in flight on it, which acknowledges

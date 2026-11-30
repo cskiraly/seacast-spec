@@ -2493,6 +2493,15 @@ def free_room(need):
     in_flight -= need
     wake_front()                                  # the first writer in line that can write tries again
 
+def drop_group(g):                    # seacast-lite.md §4.6's, then the window wake: the discard can leave the first
+    state[g] = INVALID                #   writer in line an entry that fits the room that is free
+    stop_pull[g] = True
+    discard_queued(g)                 # g's chunks, IHAVEs and IWANTs in every queue, and what is owed of g; HAVEs stay
+    gossip_history.remove_group(g)    # no further heartbeat announcements of g
+    discard_paced(g)                  # nor paced ones
+    close_promises_of_group(g)        # its announcers did nothing wrong: nobody is parked
+    wake_front()                      # the first writer in line that can write chooses again, if room is free
+
 def next_to_send(p):                  # seacast-lite.md §7.2, with the chunk chosen before the room is taken
     q = queue[p]
     while True:
@@ -2549,14 +2558,11 @@ room is free, and never ahead of a writer in line that can write. Its cost is a 
 schedule: the early call can queue an extra run for the next writer even when the write then
 completes at once.
 
-**Open: room left unused after a queue edit.** A writer takes room only if its chosen entry
-fits: `in_flight + need <= W_BYTES`, or the window is empty (`acquire_room`). The first writer in
-line that can write may wait with a chunk that does not fit, say 12 KB with about 3 KB free. If a
-later discard (a dropped or expired group) leaves it a smaller entry that would fit, say a 2 KB
-cell, the discard itself queues no run for that writer. The cell waits until another event wakes
-the writer, for example an urgent entry for its peer, another writer leaving the line, or room that
-a holding or a window timeout frees. Waking the front writer when a discard changes its entry is a
-rule change, for a later release.
+**A discard of queued chunks wakes the first writer in line.** This document's `drop_group` is
+`seacast-lite.md` §4.6's with `wake_front()` after the discard. A group's expiry discards its queued
+chunks as `drop_group` does (`seacast-lite.md` §8.1), and `wake_front()` follows it too.
+`wake_front` returns at once when no room is free, and it wakes only the first writer in line that
+can write, the only one `acquire_room` admits.
 
 **Below the writer** (v0.9 §7.3, as written). A writer should hand a chunk to the transport only
 while the connection has less than one chunk unsent. The backlog then waits in the queue, where
@@ -2648,7 +2654,7 @@ it. The promise does not change.
 | §3 level 1's slot check (v0.10) | §1's table, `verify` of each type | a payload copy's slot is its block's (`validate_chunk`), a cell's its header's (since 2026-11-16) |
 | §4.4 an IHAVE's bitmap held to a HAVE's limits (v0.10) | §4.3 `on_offer` | an offer's bitmap, ignored and counted beyond them (since 2026-11-16) |
 | §4.4 gossipsub's IHAVE limits (v0.7): `over_ihave_limits`, `ihave_frames`, `ihave_asked`, `held_back` | §4 `on_frame`, §4.3 `on_offer`, §4.8 | counted per offer-bearing frame and per ask in reply to offers, per peer over every object type; what they hold back is retried at the next heartbeat (since 2026-10-27) |
-| §4.6 `drop_group` | §4.6 | plus evidence `[D6]`; a later chunk is not forwarded or offered on the dropped axis, where the draft did (§4.4 `on_validated`, `forward`; since 2026-11-18) |
+| §4.6 `drop_group` | §4.6, §4.11 | plus evidence `[D6]`; a later chunk is not forwarded or offered on the dropped axis, where the draft did (§4.4 `on_validated`, `forward`; since 2026-11-18); the window's first writer in line is woken after the discard, as after a group's expiry (§4.11's `drop_group`; since 2026-11-30) |
 | §5.1 batch order, striping, the paced source HAVE [P4] | §4.7 | candidates filtered by interest; P4 per group, its claims with the bitmap; v0.7's single offer (since 2026-11-04); a pull-only type's source pushes nothing and offers every chunk at publish (`offer_at_publish`, since 2026-11-18); any source MAY offer at publish, its own choice (`SOURCE_OFFERS`, since 2026-11-18) |
 | §5.3 `choose_push`, `guard_fails`, `note_push` | §4.4, §4.7 | candidates come from the relation |
 | §5.4 `on_mesh_join` (v0.8) | §4.1 `join_push` | at a GRAFT the node accepts into a push relation, the relation's colour, and at the yes to its own GRAFT, a round trip after v0.8's (§4.1); on gossipsub's wires at its own GRAFT, as v0.8 |

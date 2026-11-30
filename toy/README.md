@@ -142,6 +142,13 @@ and where one has a control that must come out the other way, it is named:
   its cap, and q gets no run; (e) as (b) with no send buffer, so the write completes at once, and
   `write_waits` is not called. In (a), (b) and (d), p keeps its place. A run for q is read from the
   simulator's queue of events. Case (a) fails on v0.10.7 and v0.10.8, which woke q before the write.
+- `queue_edit_wake_known.py`: `seacast.md` §4.11, the wake after a discard. On one node, p's writer
+  heads the window's line with a chunk of group g that does not fit the free room; a chunk of group h
+  that fits is then queued by hand, with no run for the writer, so that only the discard can wake it
+  (an `enqueue` wakes the writer itself, `seacast-lite.md` §7.2). (a) After `drop_group(g)`, p's
+  writer has a run queued, and that run writes h's chunk. (b) With the window full, no run is queued,
+  and h's chunk stays. Case (a) fails on v0.12.0's document. A group's expiry, which §4.11 says is
+  followed by the same wake, is not run: the toy's groups never expire.
 - `xcheck_observes_known.py [--doc seacast]`: `--xcheck` only observes. `check.py`'s push cell runs with
   and without it, and both give the same digest. Under `seacast.md` it fails on the toy before
   its fix, whose wrapper of `track_in_flight` took two arguments where that document passes three.

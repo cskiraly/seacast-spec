@@ -1534,10 +1534,11 @@ call can queue a run of the next writer even when the write then completes at on
 One writer per peer. A queue entry carries at most one chunk, and MAY also carry control; the writer
 writes it as one frame (§2). A client MAY merge the control of several entries into one frame, as
 §5.1 (HAVEs), §5.4 and §8.3 (announcements) and §6.4 (asks) allow. Each time the previous write to
-that peer has completed, and whenever the writer is woken (a slot is free for it, or an urgent entry
-arrived), it calls `next_to_send`: an entry to write, `None` when there is nothing to send, or
-`WAIT` when it waits in line for a slot. When the transport does not complete a write at once
-(§7.3), the writer calls `write_waits` (§7.1) as it starts to wait.
+that peer has completed, and whenever the writer is woken (for example, a slot is free for it, or an
+entry is queued for its peer), it calls `next_to_send`: an entry to write, `None` when there is
+nothing to send, or `WAIT` when it waits in line for a slot. A writer woken while its previous write
+has not completed calls `next_to_send` when that write completes. When the transport does not
+complete a write at once (§7.3), the writer calls `write_waits` (§7.1) as it starts to wait.
 
 ```python
 def next_to_send(p):
@@ -1781,7 +1782,8 @@ act.
   `admitted`: the group a chunk, a HAVE or an offered id names, within the peer's limit of unknown
   groups; `listed`: how many ordered offer lists an announcer is in;
 - `Entry`: a queue entry, at most one chunk plus control; `add_ihave` adds an IHAVE to its control;
-- `enqueue`: into the bounded per-peer queue of §7; true if the queue admitted the entry;
+- `enqueue`: into the bounded per-peer queue of §7; true if the queue admitted the entry, and an
+  admitted entry wakes the peer's writer (§7.2);
 - `has_room`: the queue would admit one now;
 - `pop_owed_answer`: takes the lowest owed answer and returns its chunk;
 - `handle_graft_prune`: stock;
