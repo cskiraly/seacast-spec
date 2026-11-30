@@ -8,9 +8,10 @@ it, but for one substitution in four files, which the end of this file names. `F
 hash of every other file in this directory, this file included. `FILES.sha256` was made when the record was
 frozen. Its line for this file was made again on 2026-11-22, when v0.12.0 added the sentences on its names, on
 2026-11-25, when v0.13.0-rc.1 added the bullet on that release, and on 2026-11-26, when the last sentence of this
-paragraph came to name `9f33f60`. The traces themselves are not kept, because they take about 50 GB uncompressed
-(`manifest/sizes.txt`). `record.sh` run from a fresh clone of `9f33f60`, as the record's run was, makes them
-again, and the hashes in the manifest tell whether a new run made the same traces.
+paragraph came to name `9f33f60`. That line was made again on 2026-11-30, when long sentences of this file were
+split. The traces themselves are not kept, because they take about 50 GB uncompressed (`manifest/sizes.txt`).
+`record.sh` run from a fresh clone of `9f33f60`, as the record's run was, makes them again, and the hashes in the
+manifest tell whether a new run made the same traces.
 
 This file uses the terms of the twin's README (`../README.md`). The toy (`toy/`) runs the Python in the code
 blocks of the documents directly. The tracer runs the toy and writes a trace: one record for each top-level call,
@@ -19,11 +20,11 @@ among those that the twin covers, and the header of a trace names them. A record
 wrote in the node's own tables, the tape, and what the call returned or raised. The tape holds, in order, what the
 call asked of the rest of the node and the answers, among them the reads that its own code makes of tables that
 are not the twin's, and the orders of rows that the twin asks for. The replay (`Main.lean`) replays each record
-through the twin. A cell is one of the small runs of the toy that `toy/check.py` names, and its digest is a
-SHA-256 hash of every event that the run processes; the golden files hold its first 16 hex digits. A directed
-set is a set of generated states, made to reach what the cells do not, with the toy's own functions called on
-them. A mutant is a copy of the twin with one rule changed. Traces tell a mutant from the twin when the replay
-through the mutant mismatches a record, or leaves unmade a read that the Python made.
+through the twin. A cell is one of the small runs of the toy that `toy/check.py` names. Its digest is a SHA-256
+hash of every event that the run processes, and the golden files hold its first 16 hex digits. A directed set is a
+set of generated states, made to reach what the cells do not, with the toy's own functions called on them. A
+mutant is a copy of the twin with one rule changed. Traces tell a mutant from the twin when the replay through the
+mutant mismatches a record, or leaves unmade a read that the Python made.
 
 ## What ran
 
@@ -34,14 +35,14 @@ through the mutant mismatches a record, or leaves unmade a read that the Python 
   names end in `.md`. Its documents differ from v0.11.1's only outside their code. The matrix was not run again: it
   is v0.10.12's, carried into this record, as "How the matrix is tied to this record" says.
 - **The content line and the list of the sources of the twin tie the record to what ran**
-  (`manifest/content.line`, the first line of every trace, and `manifest/twin-sources.txt`; the content line is
-  described below). Both are made from the files of a tree, and a reader can make both on any tree:
-  `tools/content.py` makes the content line, and the build step of `check.sh` writes the list of the sources of
-  the twin, each with its SHA-256 hash. v0.11.1 (`1370aa0`) holds the same `toy/` and `formal/twin/` as `9f33f60`,
-  file for file, apart from `formal/twin/record/` and the files whose names end in `.md`. The content line leaves out
-  the files in `toy/` and `formal/twin/tools/` whose names end in `.md`. Run on v0.11.1's tree,
-  `tools/content.py` gives the line in `manifest/content.line`. The sources of the twin there, by path and hash,
-  are those that `manifest/twin-sources.txt` lists.
+  (`manifest/content.line`, the first line of every trace, and `manifest/twin-sources.txt`). The content line is
+  described below. Both are made from the files of a tree. A reader can make both on any tree: `tools/content.py`
+  makes the content line, and the build step of `check.sh` writes the list of the sources of the twin, each with its
+  SHA-256 hash. v0.11.1 (`1370aa0`) holds the same `toy/` and `formal/twin/` as `9f33f60`, file for file, apart from
+  `formal/twin/record/` and the files whose names end in `.md`. The content line leaves out the files in `toy/` and
+  `formal/twin/tools/` whose names end in `.md`. Run on v0.11.1's tree, `tools/content.py` gives the line in
+  `manifest/content.line`. The sources of the twin there, by path and hash, are those that
+  `manifest/twin-sources.txt` lists.
 - **Since v0.12.0 the spec carries this record under new names, with no new run.** v0.12.0 renamed files and
   names and changed nothing else (its entry in `CHANGELOG.md`): `protocol.md` is now `seacast-lite.md`,
   `protocol-v2.md` is now `seacast.md`, `toy/golden-v2.txt` is now `toy/golden-seacast.txt`, and the toy's
@@ -139,10 +140,10 @@ through the mutant mismatches a record, or leaves unmade a read that the Python 
   The other controls must pass, and each passed. A change to the prose of a document, to its version line or to a
   heading with no code under it, and a change to a README of the toy or of the tools, leave the content line as it
   was. The trace made after such a change has the same bytes as the first trace, and the replay passes it. The
-  same holds for a copy of the tree traced from another directory. With a bytecode file of other code planted
-  beside a source of the toy, which the Python of the tracer does not run, and with a module planted on
-  `PYTHONPATH`, which the isolated tracer does not load, the tracer also writes a trace with the same bytes as the
-  first (`controls/c-content.txt`).
+  same holds for a copy of the tree traced from another directory. In two more controls
+  (`controls/c-content.txt`), the tracer also writes a trace with the same bytes as the first. One plants a
+  bytecode file of other code beside a source of the toy, which the Python of the tracer does not run. The other
+  plants a module on `PYTHONPATH`, which the isolated tracer does not load.
 - **The matrix covers 569 mutants** (`matrix/`). `matrix/mutants.sha256` holds the hash of the replay built for
   each. Each mutant was built and replayed on the records that reach its function or touch its table, and, for a
   function that a node may replace, on the records that ask it on the tape. Those records were taken from the 22
@@ -160,10 +161,10 @@ through the mutant mismatches a record, or leaves unmade a read that the Python 
 **The matrix is v0.10.12's, carried into this record unchanged.** It ran in five parts, each from a fresh clone of
 `f72cb4d`, the commit that v0.10.12's record ran from, and the outputs of the five were merged into one
 (`matrix/PARTS`). The parts ran under the same Lean as the record, and under Python 3.13.5 (parts 1, 2 and 5) and
-3.12.3 (parts 3 and 4); the logs that show the clones and the toolchains are not among these files.
+3.12.3 (parts 3 and 4). The logs that show the clones and the toolchains are not among these files.
 
 Between `f72cb4d` and `9f33f60`, code changed in files that the content line names. In `protocol-v2.md`, the cap
-on a block's second-phase sample asks in flight had been a field of each type's parameters; it became a setting of
+on a block's second-phase sample asks in flight had been a field of each type's parameters. It became a setting of
 the node, which `ask_sample` and `resample` read. When an ask's wait ends after its group has expired, `resample`
 no longer returns at once: it makes no new ask for that sample, and it still tries the block's held samples while
 room is left. The list of the node's state now declares `want_p`, which the code already used. Comments beside
@@ -171,10 +172,9 @@ these lines changed too. In the toy, `node.py` puts the cap in the node's namesp
 below 1. `xcheck.py` now compares the window in bytes under `protocol-v2.md`. Two files were added,
 `sample_cap_known.py` and `xcheck_window_known.py`. The twin, its tools and the replay did not change. The traces
 of this record have the same bodies as v0.10.12's. For each of the manifest's 55 traces, `tools/against.py` finds
-the same body hash in v0.10.12's manifest, and the body hashes in `manifest/hashes.txt` are those of v0.10.12's
-record for all 58 traces, the 55 and the three small traces that are not in the manifest. So the content line
-moved, and the trace bodies, the replay and the mutants did not. Three facts in these files tie the matrix to this
-record:
+the same body hash in v0.10.12's manifest. The body hashes in `manifest/hashes.txt` are those of v0.10.12's record
+for all 58 traces, the 55 and the three small traces that are not in the manifest. So the content line moved, and
+the trace bodies, the replay and the mutants did not. Three facts in these files tie the matrix to this record:
 - Its 39 traces have the same bodies as in the manifest (`matrix/traces.sha256` and `matrix/directed.sha256`, the
   hash of each body). Their hashes of the whole trace differ from the manifest's, because a trace starts with its
   content line: the matrix's traces start with v0.10.12's content line (`matrix/content.line`), and the traces of
@@ -213,7 +213,7 @@ replay, and give the same verdicts.
   before, is not refused unless the value it reads changes what the replay compares. `wake` is a call on the tape
   that carries no log of its own and writes none of the twin's tables: it only schedules the node's writer for the
   peer and notes it as scheduled, unless it already is. So a twin that calls `wake` before a write of its own,
-  where the Python calls it after, can pass: in `owe`, for example, a `wake` moved to just before the write to
+  where the Python calls it after, can pass. In `owe`, for example, a `wake` moved to just before the write to
   `owed` leaves the tape and everything else that the replay compares as it was. The twin calls `wake` in two
   functions, `owe` and `wake_front`, and every other function that reaches it does so through one of them.
   `acquire_slot`, `release_unused_slot`, `free_slot` and `write_waits` call `wake_front`, and `next_to_send`
@@ -233,15 +233,15 @@ replay, and give the same verdicts.
   the twin that the Python did not make, where the Python read the entry and the twin leaves it at the value read.
 - **The tracer refuses some runs, and a record holds some values in part.** The tracer stops a run when a value
   that it is to record is one that a record cannot hold. Among such values are a frame with a PRUNE, a GRAFT or a
-  JOIN; prunes of the stock, where a traced call receives them or the stock answers with them; a control message
-  in the queue of a kind that a record cannot hold (an empty PRUNE it can); an answer of `installed_block` that is
-  neither a block nor nothing, or that says, within one record, that a block of one slot and root is there and
-  that it is not; and a `KeyError` on a key that is not a peer. A value that the tracer does not record stops
-  nothing: in a run that traces §6.1's functions alone, as that of `hand5-sec61` does, `on_frame` is not traced,
-  and a frame with a PRUNE does not stop the run. Where a record holds the data of a chunk or the body of a
-  payload, it holds them as their length and the toy's tag, not as their bytes. Some records, such as those of
-  `forward`, hold a chunk without its data. Where a traced call raises, the replay compares the kind of the
-  exception and, for a `KeyError`, its key, which is a peer, and not its message.
+  JOIN; prunes of the stock, where a traced call receives them or the stock answers with them; and a control
+  message in the queue of a kind that a record cannot hold (an empty PRUNE it can). So is an answer of
+  `installed_block` that is neither a block nor nothing, or that says, within one record, that a block of one slot
+  and root is there and that it is not. So is a `KeyError` on a key that is not a peer. A value that the tracer
+  does not record stops nothing: in a run that traces §6.1's functions alone, as that of `hand5-sec61` does,
+  `on_frame` is not traced, and a frame with a PRUNE does not stop the run. Where a record holds the data of a
+  chunk or the body of a payload, it holds them as their length and the toy's tag, not as their bytes. Some
+  records, such as those of `forward`, hold a chunk without its data. Where a traced call raises, the replay
+  compares the kind of the exception and, for a `KeyError`, its key, which is a peer, and not its message.
 - **The twin narrows the Python in three places,** as its sources say:
   - the id of an ask always has a group and an index, and the tracer refuses an IWANT id that is neither a request
     by index nor a structured id of 56 bytes;
@@ -250,9 +250,11 @@ replay, and give the same verdicts.
     tracer stops first, at a chain of three calls in one record;
   - where `origin_acked` looks up a group that has no row in `planned`, the twin reads none and the Python raises
     an error.
-- **Some cases that the sources name are in no record of the 58 traces:** `decode_group` with no descriptor;
-  `origin_acked` on a group that is in `planned` and not in `origin`; `publish` with a descriptor of no chunk, or
-  of more chunks than the shards give; and `on_block_installed` with no group committed.
+- **Some cases that the sources name are in no record of the 58 traces:**
+  - `decode_group` with no descriptor;
+  - `origin_acked` on a group that is in `planned` and not in `origin`;
+  - `publish` with a descriptor of no chunk, or of more chunks than the shards give;
+  - `on_block_installed` with no group committed.
 - **Three changes that the traces are not expected to tell from the twin** are kept as text in
   `tools/mutants3.py`, under `LEFT`, each with its reason. They are not among the 569, and this record did not
   replay them.
