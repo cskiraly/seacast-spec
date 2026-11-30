@@ -955,12 +955,13 @@ peer that a full queue refuses is offered to it instead (§5.2).
 - **Striped publishing** [c13]: a source whose configured uplink is at least `STRIPE_UPLINK`
   stripes; a slower one pushes to its mesh, as the other nodes do. A source that stripes takes every
   connected peer on the topic as a candidate. With the fewest-first order of §5.3, and each
-  connection starting with nothing, the chunks are dealt two at a time over all connections: the two
-  copies of a chunk go to two different peers, and each connection receives about 2N/C chunks. Only
-  mesh peers not chosen to be pushed a chunk are announced it, and one whose push the queue refuses
-  is offered it instead (§5.2), so this step offers no peer a chunk twice. Other connections get no
-  announcement from this step, though heartbeat gossip may announce to them later (§6.4).
-- The source pushes each chunk to R = 2 peers. It never uses the fast-class degree of card 17.
+  connection starting with nothing, at the reference `R` = 2 the chunks are dealt two at a time over
+  all connections: the two copies of a chunk go to two different peers, and each connection receives
+  about 2N/C chunks. Only mesh peers not chosen to be pushed a chunk are announced it, and one whose
+  push the queue refuses is offered it instead (§5.2), so this step offers no peer a chunk twice.
+  Other connections get no announcement from this step, though heartbeat gossip may announce to them
+  later (§6.4).
+- The source pushes each chunk to `R` peers (§8.3).
 - **The source announces to its mesh at the acknowledgement** [c3] (`origin_acked`), by default
   (`SOURCE_OFFERS = ACK`). The mesh peers not chosen to be pushed a chunk are announced it at its
   acknowledgement: at the first HAVE naming it, from any peer (§4.3), or, if none comes, at the
