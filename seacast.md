@@ -72,16 +72,17 @@ two settings of the same protocol (§6).
 **What is assumed and not restated.** The consensus-side objects and their verification are
 assumed: the payload's descriptor committed in the bid and its Merkle tree over Reed–Solomon chunks
 (`seacast-lite.md` §1), the `DataColumnSidecar` header and the KZG cell proofs (Fulu `das-core`, the
-partial-columns spec), and RowDAS's rows (EIP-8371). Rendezvous and discovery are assumed: how a
-node finds peers that share an object type and a family (gossipsub topics where they exist, the
-ENR's `cgc` and node ids); this document assumes a set of connected peers per object type and
-defines what happens on those connections. On the bindings that run on libp2p, the libp2p
+partial-columns spec), RowDAS's rows (EIP-8371), and the post-quantum signed block with its gossip
+checks (the `pq` branch of the consensus specifications, §1.7). Rendezvous and discovery are
+assumed: how a node finds peers that share an object type and a family (gossipsub topics where they
+exist, the ENR's `cgc` and node ids); this document assumes a set of connected peers per object type
+and defines what happens on those connections. On the bindings that run on libp2p, the libp2p
 connection and its framing are assumed. The native QUIC binding, a draft, runs on a QUIC connection
-of its own, with framing of its own (`seacast-bindings.md` §7). Gossipsub itself is *not*
-assumed: what it provided, the pusher set, suppression, announcements and pulls, is defined here,
-and the bindings that run on gossipsub (§7, `seacast-bindings.md`) say how the result is carried on
-its wire. `seacast-lite.md`'s code is assumed where §5 says a function carries
-over: this document redefines what changes and names what it keeps.
+of its own, with framing of its own (`seacast-bindings.md` §7). Gossipsub itself is *not* assumed:
+what it provided, the pusher set, suppression, announcements and pulls, is defined here, and the
+bindings that run on gossipsub (§7, `seacast-bindings.md`) say how the result is carried on its
+wire. `seacast-lite.md`'s code is assumed where §5 says a function carries over: this document
+redefines what changes and names what it keeps.
 
 **What is normative.** Sections 1 to 3, the notions, the messages and the state, are what both ends
 of a link MUST agree on. Section 4 combines each node's local scheduling with the meaning of the
