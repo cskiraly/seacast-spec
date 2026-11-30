@@ -131,6 +131,15 @@ and within a group's active lifetime (§8.1) a node's holdings only grow.
 still queued leaves after it, and a peer keeps a claim for `HAVE_TTL`. Taking the group up again
 could contradict them.
 
+**A repeat in one frame is charged each time.** `on_iwant` counts every id a frame names against
+`GOSSIP_RETRANSMISSION`, a repeat included, and answers the id once. This is stock gossipsub's count:
+its `handleIWant` looks each id of the frame up in the message cache, each lookup adds one to the
+peer's count for the id, and the answers are kept by id. No honest node pays for it. A node that
+follows this document never asks a peer for a chunk while an ask for it to that peer is promised or
+queued, in either form (§6.1's `outstanding`), so no frame of its names a chunk twice, and stock
+gossipsub asks once for each id it is offered. Only a peer that repeats an ask is charged, and only
+against its own three answers. `seacast.md` charges such a repeat once (its §6.1).
+
 ### 4.6 Decode, the claim, repair and the levels above [c6, c10]
 
 #### Rationale
