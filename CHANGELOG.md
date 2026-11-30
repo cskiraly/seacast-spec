@@ -23,10 +23,11 @@ also has a draft of a fourth object type, the post-quantum block's proof, for de
 
 - **The post-quantum block's proof is a draft object type** (`seacast.md` §1.7), for devnets of the
   post-quantum consensus specification. The proposer sends the block as a signed header, once on
-  each link ahead of the first slice, and the proof as uncoded slices of `UNIT` bytes, each checked
-  against the header with its branch to the proof's data root. A block with an empty proof, or a
-  header over `MAX_HEADER_SIZE`, travels whole. §1.1's table gives the type's column, and §6.3 its
-  values, with the push degree of a forwarding node left open.
+  each link ahead of the first slice. It sends the proof as uncoded slices of a fixed size
+  (`UNIT`). A node checks each slice against the header, with its branch to the proof's data root.
+  A block with an empty proof, or a header over the size limit (`MAX_HEADER_SIZE`), travels whole.
+  §1.1's table gives the type's column, and §6.3 gives its values. The push degree of a forwarding
+  node is open.
 - **`MAX_PENDING_GROUPS` has a lower bound,** stated in words. Each node still sets the value, now
   within that bound. `seacast-lite.md` §8.3 gives the bound as a row: per peer, at least the larger
   of two counts over the live window, the most groups an honest peer can name before their blocks
