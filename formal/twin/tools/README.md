@@ -7,9 +7,9 @@ what it does not see.
 The content line is the first line of a trace (`content.py`). It names what the trace is made from: each document
 by the sha256 of its code, which is the text that the toy's `extract.py` makes of it, and each file of the toy and
 of this directory by the sha256 of its bytes. A file whose name ends in `.md`, this one included, is prose, and
-the line does not name it; nor does it name a directory called `__pycache__`. So an edit of a document's code (a
-heading over a code block included), or of any file here but a README, makes every earlier trace a trace of
-another tree, and the traces are made again. An edit of a document's other prose, or of a README, does not.
+the line does not name it. Nor does the line name a directory called `__pycache__`. So an edit of a document's
+code (a heading over a code block included), or of any file here but a README, makes every earlier trace a trace
+of another tree, and the traces are made again. An edit of a document's other prose, or of a README, does not.
 
 ## What the files are
 
@@ -50,7 +50,7 @@ Each of these controls must give the result written for it. Most must fail, each
 
 ## The lists of mutants
 
-In `mutants3.py`, `MUTANTS` puts these lists together. A list's name says nothing of what the list holds; the
+In `mutants3.py`, `MUTANTS` puts these lists together. A list's name says nothing of what the list holds. The
 table does.
 
 | list | where | what its mutants change |
@@ -68,4 +68,4 @@ table does.
 
 `python3 mutants3.py --places --twin ..` checks that the text of every mutant occurs once in the twin, in the
 function that its description names. `LEFT` in `mutants3.py` keeps, as text and with the reason, three changes
-that no record tells apart from the twin; no list includes them.
+that no record tells apart from the twin. No list includes them.
