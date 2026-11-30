@@ -194,19 +194,19 @@ class TypeParams:                                    # per object type; values i
     EVIDENCE: Optional[ObjectType]                   # the fraud-proof object, if any           [D6]
 ```
 
-| | payload (`seacast-lite.md`) | column (PeerDAS) | row (RowDAS) |
-|---|---|---|---|
-| a group | one descriptor's chunks, at one slot | one column of one block | one row of one block |
-| group id | `group_key(group_id(descriptor), slot)`, the key of `seacast-lite.md` §1 | `(block_root, column)` | `(block_root, row)` |
-| N | `descriptor.count` | the blob count | `NUMBER_OF_COLUMNS` = 128 |
-| K | `ceil(total_length / segment_size)` | N: no code across blobs | 64 |
-| `verify` | `seacast-lite.md`'s `validate_chunk`: the Merkle path to the committed root, and since v0.10 the copy's slot its block's; DEFER before the block | `verify_cell_kzg_proof_batch`, one cell index, many commitments, and the copy's slot its header's (REJECT otherwise, as v0.10's `validate_chunk`); DEFER before the header | the same, one commitment, many cell indices, and the same slot check |
-| `decode` | `seacast-lite.md`'s `decode_and_reencode`: any K chunks to all N, or None if the root differs; a coded group's root commits the bytes its builder's compressor produced from the body, and whether a canonical compressor should fix those bytes is open (`seacast-lite.md` §1, "Open: the compressed bytes") | the cells present, if all are; nothing is rebuilt within a column (§4.6) | `recover_cells_and_kzg_proofs` from 64 |
-| `header_of` | the descriptor: carried by the chunk and checked against the bid's group id (design A, which the toy runs), or carried by the bid itself (design B), so none before the block is installed (the gate, §4.2); `seacast-lite.md` §1 leaves the choice open ("Open: getting the descriptor"), and the installed block confirms it either way | `PartialDataColumnHeader`, validated once per block on any group | the same header |
-| `project` | `[(g, i)]` | `[((root, c), b), ((root, row b), c)]` | the same two |
-| `cross` | none | index b of column c: `((root, row b), c)` | index c of row b: `((root, c), b)` |
-| `family` | one family | the column index | the row's subnet (EIP-8371: `ROW_SUBNET_COUNT` subnets, a node's one from its id, rows mapped to subnets per slot) |
-| `derived_interest` | all | all of the column if `c ∈ get_custody_groups(node_id, cgc)`, else none | all of the row if it is the node's row subnet, else none |
+| | payload (`seacast-lite.md`) | column (PeerDAS) | row (RowDAS) | block proof (post-quantum, §1.7) |
+|---|---|---|---|---|
+| a group | one descriptor's chunks, at one slot | one column of one block | one row of one block | the proof of one signed beacon block |
+| group id | `group_key(group_id(descriptor), slot)`, the key of `seacast-lite.md` §1 | `(block_root, column)` | `(block_root, row)` | the block root: known from the header, before any chunk |
+| N | `descriptor.count` | the blob count | `NUMBER_OF_COLUMNS` = 128 | K: no code |
+| K | `ceil(total_length / segment_size)` | N: no code across blobs | 64 | `ceil(proof_length / UNIT)`, from the header; at `proof_length` = 0 the block goes whole and there is no group |
+| `verify` | `seacast-lite.md`'s `validate_chunk`: the Merkle path to the committed root, and since v0.10 the copy's slot its block's; DEFER before the block | `verify_cell_kzg_proof_batch`, one cell index, many commitments, and the copy's slot its header's (REJECT otherwise, as v0.10's `validate_chunk`); DEFER before the header | the same, one commitment, many cell indices, and the same slot check | the index below K; the slice's length, `UNIT` for every index but the last and the rest for the last; its branch of `log2(MAX_STARK_PROOF_SIZE / UNIT)` hashes to the header's proof data root, and for the last slice every right-hand sibling the root of an all-zero subtree of its level; the copy's slot the header's (REJECT otherwise); DEFER before the header |
+| `decode` | `seacast-lite.md`'s `decode_and_reencode`: any K chunks to all N, or None if the root differs; a coded group's root commits the bytes its builder's compressor produced from the body, and whether a canonical compressor should fix those bytes is open (`seacast-lite.md` §1, "Open: the compressed bytes") | the cells present, if all are; nothing is rebuilt within a column (§4.6) | `recover_cells_and_kzg_proofs` from 64 | the verified slices by index, once all K are present; nothing is rebuilt within the group, as within a column (§4.6). The consumer joins them in index order and puts the proof back in the block, whose root is the header's |
+| `header_of` | the descriptor: carried by the chunk and checked against the bid's group id (design A, which the toy runs), or carried by the bid itself (design B), so none before the block is installed (the gate, §4.2); `seacast-lite.md` §1 leaves the choice open ("Open: getting the descriptor"), and the installed block confirms it either way | `PartialDataColumnHeader`, validated once per block on any group | the same header | the checked header, looked up by the block root: the signed block with its proof elided, which passed the block topic's gossip checks |
+| `project` | `[(g, i)]` | `[((root, c), b), ((root, row b), c)]` | the same two | `[(g, i)]` |
+| `cross` | none | index b of column c: `((root, row b), c)` | index c of row b: `((root, c), b)` | none |
+| `family` | one family | the column index | the row's subnet (EIP-8371: `ROW_SUBNET_COUNT` subnets, a node's one from its id, rows mapped to subnets per slot) | one family |
+| `derived_interest` | all | all of the column if `c ∈ get_custody_groups(node_id, cgc)`, else none | all of the row if it is the node's row subnet, else none | all |
 
 A **group** `g` is one instance of an object type: its id is computable before any chunk of it
 exists (`seacast-lite.md` §1; partial columns; the RowDAS design §4), so a receiver can hold state for
@@ -360,6 +360,63 @@ rules of `seacast-lite.md` §5.1 (batch order, striping and the window) apply to
 first; whether a node is a source is read from its holdings and its peers' holdings, not announced.
 A **forwarding node** is any node with duty `FORWARD`. A **reconstructor** is a node whose repair
 rule (§4.6) says it decodes a group or a block it does not need whole for itself.
+
+### 1.7 The post-quantum block's proof
+
+*This object type is a draft for devnets of the post-quantum consensus specification (the `pq`
+branch of the Ethereum consensus specifications). There the block body ends with `proof`, an
+`AttestationProof`: a `ByteList` of at most `MAX_STARK_PROOF_SIZE` bytes, a limit that
+specification marks as a placeholder. A block travels as a signed header and its proof's slices,
+and a node checks each slice against the header and forwards it at once. §1.1's table gives the
+type's column, and §6.3 its values.*
+
+**The header.** A block's header is the `SignedBeaconBlock` with an empty `proof`, followed by the
+proof's data root and the proof's length. The data root is the root of the proof's bytes as the
+`ByteList`'s tree has them, before its length is mixed in. A receiver computes the proof's root from
+the data root and the length, puts it in the proof's place in the body, and computes the body root
+and the block root as the consensus spec does. It then checks the proposer's signature over the
+block root. The header's own SSZ root is not the block root. A header MUST be accepted only in its
+canonical encoding and only up to `MAX_HEADER_SIZE` (§6.3).
+
+**When the block goes whole.** A block whose proof is empty, or whose header would exceed
+`MAX_HEADER_SIZE`, is not cut. It travels whole on the block topic, as it does without SEACAST. A
+header that declares a proof length of 0 MUST be rejected: with no last slice, nothing would show
+that its data root is the empty tree's.
+
+**The slices.** A chunk of the group is one slice of the proof: `UNIT` bytes, or the rest for the
+last index, with its index and the branch from its subtree's root to the proof's data root. The
+receiver pads a short last leaf with zero bytes, and the rest of the last slice's subtree with zero
+leaves, before it hashes. The last slice's check also requires every right-hand sibling on its
+branch to be the root of an all-zero subtree. This shows that nothing follows the proof's end.
+Without it, a proposer could sign a data root over bytes past `proof_length`: every slice would
+pass and be forwarded, and the rebuilt block would have another root.
+
+**One group per slot and proposer.** A proposer that signs two blocks for one slot makes two
+groups, one for each block root, each under its own signature. A node SHOULD open only the first:
+when a header passes, the node records its slot and proposer, and it ignores a later header for
+them until the slot expires. That record is the header's own. If it shared the block topic's
+record of the first block, the whole block would then be ignored on the block topic. Two validly
+signed headers of one slot from one proposer are evidence for a proposer slashing.
+
+**How the header travels.** The header goes on the urgent lane ahead of the first slice a node
+sends on each link, unless the peer is known to hold it: the peer sent the node the header or a
+slice of the group, or announced a slice of it. This is `seacast-bindings.md` §1.6's form (b), once
+per group and link. Like every urgent entry, the header takes no room in the window (§4.11), so its
+bytes, up to `MAX_HEADER_SIZE` on each link, are sent outside the window. A slice that arrives
+before its header is held, and is checked and forwarded when the header passes, as DEFER holds a
+payload chunk before its block. A node holds such slices up to its limits and drops them with their
+slot.
+
+**Recovery.** A header whose slices are still incomplete after a wait, and a group whose header is
+still missing after a wait, fall back to the fetch of the whole block by root. Whichever completes
+the block first ends the other's work.
+
+**The source.** The proposer publishes the header ahead of the slices, as the link rule above sends
+it, and its slices as any source publishes a group (`seacast-lite.md` §5.1, [c13]): it stripes if
+its configured uplink is at least `STRIPE_UPLINK`, it pushes each slice to R = 2 peers, and
+otherwise it pushes to its mesh. In a network where some nodes don't run the type, the proposer
+also publishes the whole block on the block topic, and a node that completes the slices first
+forwards the rebuilt block whole, once.
 
 ## 2. Messages
 
@@ -2726,6 +2783,15 @@ cross-fill ones under the row setting, the last by `check.py --doc seacast`.
 | `HAVE_TTL`, `PUSH_TTL`, `GROUP_TTL`, `PARK_TTL`, offers, `GUARD_GRACE`, `RTT_REF`, `TARGET`, `WINDOW_TIMEOUT`, pace tick, `GOSSIP_RETRANSMISSION` | – | `seacast-lite.md` §8.3 unchanged | – |
 | `MAX_IHAVE_MESSAGES`, `MAX_IHAVE_LENGTH` | node, per peer and heartbeat | gossipsub's two IHAVE limits on offers: offer-bearing frames, and asks in reply to them. Over either, asks wait for the next heartbeat (§4.3). The values are the client's (`seacast-lite.md` §8.2); on the gossipsub binding a stock gossipsub client sets 10 and 5000 (`seacast-bindings.md` §4) | `seacast-lite.md` §8.3's reference values are 4096 frames and 5000 ids per peer and heartbeat; this draft chooses no values of its own for its bindings. *Recommended* on the libp2p stream binding: not gossipsub's 10 (`seacast-rationale.md` §6.3) |
 
+**The block proof's values (§1.7),** where they differ from the payload's:
+
+| name | value or bound | why |
+|---|---|---|
+| `UNIT` | 16 KiB, or any 32 × 2^j bytes that divides `MAX_STARK_PROOF_SIZE` | 512 leaves; each halving adds one hash to the branch |
+| branch length | `log2(MAX_STARK_PROOF_SIZE / UNIT)`: 6 at 16 KiB | at `MAX_STARK_PROOF_SIZE` = 2^20 the proof's tree has 2^15 leaves of 32 bytes |
+| `MAX_HEADER_SIZE` | at least the header of a block that carries the most attestations and no attester slashing. Each attestation's `aggregation_bits` has a bit for each validator of its slot's committees, so the bound grows with the validator count: with `MAX_ATTESTATIONS_PQ` = 16 attestations at 31,250 validators a slot (a million validators), the header is about 71 KB. A client prototype uses 64 KiB, which meets the bound at a devnet's validator count but not at that one | an attester slashing carries two proofs of up to `MAX_STARK_PROOF_SIZE` each; a block whose header is larger goes whole |
+| `R` at a forwarding node | **Open**: each node sets it within its bound (`seacast-lite.md` §8.3) | the payload's reference, 2, was measured at 1 MiB, coded (`seacast-lite.md` §8.3's Open). The tuning of November 2026 measured R = 4 at 256 KiB, coded (`seacast-lite-rationale.md` §9). The research harness's simulations of the block ran every forwarding node at 4 below 500 Mbps and 6 at or above, and a client prototype run on a devnet uses the same values. No other degree was measured for an uncoded group of about 200 KB |
+
 **Open, for later study:**
 - *`M`:* the values 1 < M < N are open.
 - *`R_NODE`, `R` for cells* (to be evaluated carefully): it is open whether cells keep the fast
@@ -2928,7 +2994,8 @@ promise, stop-pull and tie, are in [`seacast-lite.md`](seacast-lite.md)'s glossa
   counts a peer as a link once the peer's JOIN has arrived and its own is queued (`links`, §3).
 - **object type** (`T`): the consensus side's contribution: an index space, how one chunk is
   verified alone, how a set is checked and rebuilt, how a receiver learns the header, and how a
-  chunk maps onto groups (§1.1). §1.1's table gives the payload, the column and the row.
+  chunk maps onto groups (§1.1). §1.1's table gives the payload, the column, the row and the
+  post-quantum block's proof (§1.7).
 - **offer**: a HAVE saying that its sender can be asked for these chunks (`offer` set), as
   `seacast-lite.md`'s IHAVE with a bitmap (§2). It goes to a peer the sender chose not to push a chunk
   to, or to a peer outside the relation, and feeds that peer's offer table and nothing else (§1.5,
