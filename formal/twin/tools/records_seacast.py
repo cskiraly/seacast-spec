@@ -393,6 +393,7 @@ TABLE = {
     "window_timeout": ("key, at", lambda tr, key, at: [send_key(tr, key), word(at, "window_timeout's time")], none),
     "noted": ("p, e", lambda tr, p, e: [peer(tr, p), opt_entry(tr, e)], opt_entry),
     "next_to_send": ("p", lambda tr, p: [peer(tr, p)], next_entry),
+    "drop_group": ("g", g_only, none),
     # §4.2's gate for cells: what came before it, tested once it opens (§4.5's drop_outside), and the gate itself
     "drop_outside": ("g", g_only, none),
     "on_header_validated": ("root", lambda tr, root: [root_key(root)], none),
@@ -561,7 +562,8 @@ def stand_in():
         "acquire_room": (one(4, 11660), True), "leave_line": (one(4), None),
         "track_in_flight": (one(4, f, 11660), None), "window_release": (one(4, g, 1), None),
         "window_timeout": (one((4, g, 1), 2.5), None), "noted": (one(4, entry) + one(4, None), entry),
-        "next_to_send": (one(4), tr.WAIT), "drop_outside": (one(g), None), "on_header_validated": (one(root), None),
+        "next_to_send": (one(4), tr.WAIT), "drop_group": (one(g), None), "drop_outside": (one(g), None),
+        "on_header_validated": (one(root), None),
         "on_frame": (one(4, NS(chunks=[f], haves=[h], asks=[ask, flagged], grafts=[graft], prunes=[prune])), None),
         "on_heartbeat": (one(), None),
         "publish": (one(NS(slot=1, body=None), d, [NS(index=0, proof=[bytes(32)], data=Blob(11660, ("payload", 1)))]),

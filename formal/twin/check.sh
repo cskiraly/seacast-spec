@@ -227,7 +227,7 @@ sdir_shape() {          # a set of SDIRS: its scenarios' count, the records its 
     #                     records; gate_v's records are over ten times gate_o's, so it has a smaller n)
     control) echo "1 20000 20000" ;; serve_h) echo "10 20000 20000" ;; serve_hplus) echo "2 20000 20000" ;;
     serve_d) echo "8 20132 20000" ;; upkeep_h) echo "15 20000 20000" ;; upkeep_r) echo "4 20000 20000" ;;
-    upkeep_w) echo "2 20000 20000" ;; upkeep_wu) echo "6 20000 20000" ;; window_h) echo "7 20005 20000" ;;
+    upkeep_w) echo "2 20000 20000" ;; upkeep_wu) echo "6 20000 20000" ;; window_h) echo "9 20005 20000" ;;
     gate_o) echo "6 20132 20000" ;; gate_v) echo "8 2132 2000" ;; asked_h) echo "8 20000 20000" ;;
   esac
 }
@@ -515,8 +515,8 @@ s_tables() {
   local rv=$OUT/twin/SpecTwin/Seacast/Replay.lean c why said
   (cd "$T" && $PY records_seacast.py "$rv") > "$OUT/arities.txt" 2>&1 \
     || no "a record writer's arity is not runSeacast's case's (arities.txt)"
-  [ "$(tail -n 1 "$OUT/arities.txt")" = "records_seacast: 99 covered names, 0 difference(s)" ] \
-    || no "the arity check's last line is not 99 covered names and no difference (arities.txt)"
+  [ "$(tail -n 1 "$OUT/arities.txt")" = "records_seacast: 100 covered names, 0 difference(s)" ] \
+    || no "the arity check's last line is not 100 covered names and no difference (arities.txt)"
   # its default path (no argument: the tree's own Replay.lean) gives the same lines as the build's copy
   (cd "$T" && $PY records_seacast.py) > "$OUT/arities-default.txt" 2>&1
   if cmp -s "$OUT/arities-default.txt" "$OUT/arities.txt"; then rm -f "$OUT/arities-default.txt"

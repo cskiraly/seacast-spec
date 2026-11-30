@@ -4,8 +4,8 @@ import SpecTwin.Sec71
 /-! # seacast.md's window, in bytes: §4.11
 
 The twin of §4.11's `wake_front`, `write_waits`, `free_room`, `acquire_room`, `leave_line`, `track_in_flight`,
-`window_release`, `window_timeout` and `noted`. Each comes after every function it calls (`Seacast/Relations.lean`'s
-rule). `next_to_send` is `Seacast/Writer.lean`'s.
+`window_release`, `window_timeout`, `noted` and `drop_group`. Each comes after every function it calls
+(`Seacast/Relations.lean`'s rule). `next_to_send` is `Seacast/Writer.lean`'s.
 
 - **The window's tables are the twin's own:** `in_flight`, a signed count of bytes in one entry (`free_room` can take
   it below 0 on a drawn state, as `seacast-lite.md`'s `free_slot` can); `waiters`, the line, one entry, the peers in
@@ -22,7 +22,9 @@ rule). `next_to_send` is `Seacast/Writer.lean`'s.
   there, as `seacast-lite.md`'s `window_release` has it.
 - **Calls:** `wake` (the node's writer), `writing` (through `front`), `after` (the window's timer, `seacast-lite.md`'s
   `window_timeout` target with the send's key and time) and `offers_in` (§3's helper: the offers an entry carries,
-  `NodeSeacast`'s). `origin_acked` is SEACAST's own (`Seacast/Announce.lean`). -/
+  `NodeSeacast`'s). `origin_acked` is SEACAST's own (`Seacast/Announce.lean`). `drop_group` calls the node's
+  `discard_queued`, `discard_paced`, `close_promises_of_group` and `gossip_history.remove_group`, as `seacast-lite.md`
+  §4.6's does. -/
 
 namespace SpecTwin.Seacast
 
@@ -142,5 +144,19 @@ def noted (p : Peer) (e : Option QEntry) : M2 m (Option QEntry) := do
   for (g, bits) in offers do
     setOfferedTo p g ((← offeredToBits p g) ||| bits)         -- `offered_to[p][g] = offered_to[p][g] | bits`
   return e
+
+/-- `drop_group(g)` (§4.11): `seacast-lite.md` §4.6's statements, then the window's wake, since the discard can leave
+the first writer in line an entry that fits the room that is free. The statements are written out here, as the
+document writes them: lite's `dropGroup` would close its own entry before the wake. -/
+def dropGroup (g : Group) : M2 m Unit := do
+  enter "drop_group"
+  setState g .invalid                                         -- `state[g] = INVALID`
+  setStopPull g true                                          -- `stop_pull[g] = True`
+  discardQueued g                                             -- g's chunks, IHAVEs and IWANTs in every queue, and
+                                                              --   what is owed of g; HAVEs stay
+  gossipRemoveGroup g                                         -- no further heartbeat announcements of g
+  discardPaced g                                              -- nor paced ones
+  closePromisesOfGroup g                                      -- its announcers did nothing wrong: nobody is parked
+  Seacast.wakeFront                                           -- the first writer in line that can write chooses again
 
 end SpecTwin.Seacast

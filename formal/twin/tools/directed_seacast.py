@@ -57,11 +57,13 @@ The sets:
   FORWARD); and no peer is in any relation of ours, has a GRAFT of ours unanswered, or is in a backoff, and nothing
   is owed: each record starts with the six relation tables empty at its node (the toy's static mesh fills
   `push_in` and `push_out` at the build) and the JOIN tables as built.
-- **window_h** (H, nodes 2 to 4), the window of §4.11 and the writer of §7.2, A1 to N1: `acquire_room`,
-  `leave_line`, `track_in_flight`, `window_timeout` and `next_to_send`, each on a state whose path is one and the
-  same for every record of the scenario. Each record starts with the window empty (`in_flight` 0, nobody in line,
-  nothing in `sent`) and nothing planned, held as origin, owed, stored or described at its node. W_BYTES is H's, the
-  window on (card 14). Then a last step, C1, made once: the toy's close of a link (`sim.close_link`) at a recording
+- **window_h** (H, nodes 2 to 4), the window of §4.11 and the writer of `seacast-lite.md` §7.2, A1 to N1, D1 and D2:
+  `acquire_room`, `leave_line`, `track_in_flight`, `window_timeout`, `next_to_send` and, in D1 and D2, `drop_group`
+  with the window's wake after it, each on a state whose path is one and the same for every record of the scenario.
+  Each record starts with the window empty (`in_flight` 0, nobody in line, nothing in `sent`), nothing planned,
+  held as origin, owed, stored or described at its node, and no group's state or stop of pull. W_BYTES is H's, the
+  window on (card 14). D1 and D2 are the only scenarios of these sets that call `drop_group`, which
+  seacast.md's code calls after a failed decode alone. Then a last step, C1, made once: the toy's close of a link (`sim.close_link`) at a recording
   node, to a peer outside the set's nodes, with a chunk of ours in flight to it and another peer in line. The close
   calls the document's `claims_close` and `leave_line` at both ends, and `free_room` for the chunk: five records, as
   the toy makes them at a close under --churn. The peer's two are its only records.
@@ -117,7 +119,8 @@ RELATIONS = ("push_in", "push_out", "grafted_in", "grafted_out", "backoff", "owe
 # the gate's tables (§4.2's ties and waiting copies, and what their release writes), emptied before each record of the
 # gate's scenarios, beside RESET's
 GATE_EMPTIED = ("tied", "tie_slot", "pending", "pending_ids", "asked_parked", "offered", "tried", "promises")
-WINDOW_RESET = ("sent", "planned", "origin", "owed_answers", "owed", "owed_relations", "chunks", "known_id", "desc")
+WINDOW_RESET = ("sent", "planned", "origin", "owed_answers", "owed", "owed_relations", "chunks", "known_id", "desc",
+                "state", "stop_pull")     # the last two for D1 and D2's drop_group, which writes both
 CTX = {}                              # the frame: the simulator, the toy's modules, the tracer
 
 
@@ -756,7 +759,8 @@ def m4(rng, nd, ns, B):
     return "maintain_relations", (P,)
 
 
-# ---- the window's scenarios, A1 to N1 and the close C1: seacast.md §4.11's window in bytes and §7.2's writer
+# ---- the window's scenarios, A1 to N1, D1 and D2, and the close C1: seacast.md §4.11's window in bytes, its wake
+# after a discard, and `seacast-lite.md` §7.2's writer
 
 def window(ns, in_flight, waiters=(), sent=()):
     """The window's three tables drawn: the count through its cell's holder (the cell is the name's value, footprint's
@@ -843,6 +847,35 @@ def w_n1(rng, nd, ns, B):
     wire_chunk(ns, g, i)
     F.unwrap(ns["owed_answers"])[p][g].set(i)      # the toy's LazyBits: pop_owed_answer clears it
     return "next_to_send", (p,)
+
+
+def queued_pair(rng, nd, ns):
+    """D1's and D2's queue: p in line, its normal lane holding a chunk of g and then one of h (two of GROUPS), each
+    an answer (solicited, so neither projection nor a source's order applies), as the toy's queue holds an entry."""
+    p = rng.choice(sorted(nd.peers))
+    g, h = rng.sample(GROUPS, 2)
+    lane = F.unwrap(ns["queue"])[p].normal
+    for grp in (g, h):
+        lane.append(CTX["Wm"].Entry(chunk=wire_chunk(ns, grp, rng.randrange(8)), solicited=True))
+    return p, g
+
+
+def w_d1(rng, nd, ns, B):
+    """D1: p waits in line with g's chunk first in its lane, h's after it, and room free that g's chunk does not fit
+    (below CHUNK_BYTES, which its wire size exceeds); then g is dropped. -> drop_group: g's state INVALID, its pull
+    stopped, its chunk discarded from p's lane, its gossip history, paced jobs and promises gone; wake_front: front
+    is p, and p's writer is woken (seacast.md §4.11 since the wake after a discard). The writer's run is the
+    simulator's, which never runs here."""
+    p, g = queued_pair(rng, nd, ns)
+    window(ns, ns["W_BYTES"] - rng.randint(1, ns["CHUNK_BYTES"] - 1), [p])
+    return "drop_group", (g,)
+
+
+def w_d2(rng, nd, ns, B):
+    """D2: D1 with the window full. -> drop_group: as in D1; wake_front: no room."""
+    p, g = queued_pair(rng, nd, ns)
+    window(ns, ns["W_BYTES"], [p])
+    return "drop_group", (g,)
 
 
 def w_c1(rng, nd, ns, B):
@@ -1215,7 +1248,7 @@ SETS = {     # name: (frame, the nodes its records are made at, its scenarios, w
     "upkeep_w": ("W", (2, 3, 4), {"G7": g7, "M4": m4}, "upkeep"),
     "upkeep_wu": ("WU", (2, 3, 4), {"G12": g12, "G13": g13, "G14": g14, "M1": m1, "M2": m2, "M3": m3}, "upkeep"),
     "window_h": ("H", (2, 3, 4), {"A1": w_a1, "L1": w_l1, "T1": w_t1, "WT1": w_wt1, "WT2": w_wt2, "WT3": w_wt3,
-                                  "N1": w_n1}, "window"),
+                                  "N1": w_n1, "D1": w_d1, "D2": w_d2}, "window"),
     "gate_o": ("D", tuple(range(2, 31)), {"O1": o1, "O2": o2, "O3": o3, "O4": o4, "O5": o5, "O6": o6}, "gate"),
     "gate_v": ("D", tuple(range(2, 31)), {"V1": v1, "V2": v2, "V3": v3, "V4": v4, "V5": v5, "V6": v6, "V7": v7,
                                           "V8": v8}, "gate"),

@@ -28,7 +28,7 @@ import SpecTwin.Seacast.Manifest
   one codec, injective there. An IWANT that `seacast-lite.md`'s code enqueues on its own reads into `Msg.iwant`, and
   `respond`'s entry, whose IWANT a lane holds as `.iwantSeacast`, is built so by its v2 form.
 - **The functions.** `runSeacast` routes a record by the manifest (`routeSeacast`, `Seacast/Manifest.lean`). It runs
-  SEACAST's functions (`fnsSeacast`, 97: the manifest's covered names but `on_pace_tick` and `on_block_installed`)
+  SEACAST's functions (`fnsSeacast`, 98: the manifest's covered names but `on_pace_tick` and `on_block_installed`)
   by their Python names, hands a record of one of `seacast-lite.md`'s functions that v2 keeps, or of the node's own
   `held` (`keptSeacast`), to `Replay.run`, runs the three that take another form under v2 (`keptFormsSeacast`) in
   their v2 forms (`Seacast/Kept.lean`), and refuses every other name. A record of a name the node's line replaces is
@@ -544,8 +544,9 @@ the 66, main's `fill` and `serve_standing`, v0.11.1's `joined` and `drop_wants_b
 (`index_bound`, `our_interest_for`, `outside`, `route_want`, `on_want`), §4.1's relations with §6.3's limit
 (`relation_room`, `graft`, `on_prune`, `on_graft`, `maintain_relations`, `on_join`), and §4.11's window and writer
 (`wake_front`, `write_waits`, `acquire_room`, `leave_line`, `track_in_flight`, `window_release`, `window_timeout`,
-`noted`, `free_room`, `next_to_send`), §4.2's gate for cells (`drop_outside`, `on_header_validated`), the roots
-(`on_frame`, `on_heartbeat`, `publish`), and §4.5's `may_be_asked`: 97. -/
+`noted`, `free_room`, `next_to_send`, and `drop_group`, this document's since its wake), §4.2's gate for cells
+(`drop_outside`, `on_header_validated`), the roots (`on_frame`, `on_heartbeat`, `publish`), and §4.5's
+`may_be_asked`: 98. -/
 def fnsSeacast : List String := Manifest.covered.filter (!keptFormsSeacast.contains ·)
 
 /-- The functions of `seacast-lite.md` that a record under v2 may name, which `Replay.run` serves (but `respond`, a kept
@@ -724,6 +725,7 @@ def runSeacast (c : Consts) (c2 : ConstsSeacast) (params : TypeId → Option Typ
           | .null => pure .nothing
           | j => .entry <$> qentry j .seacast
         return v == want
+    | "drop_group", #[g] => do exec (Seacast.dropGroup (← Replay.groupKey g)) none_
     -- the roots: §4's frame, §4.8's heartbeat and §4.7's source
     | "on_frame", #[p, .arr #[cs, hs, ks, gs, ps]] => do   -- the frame's five lists, each in the frame's order
       let graftOf (x : Json) : Except String Graft := do

@@ -23,17 +23,17 @@ def covered : List String :=
    "on_pace_tick", "on_block_installed", "joined", "drop_wants_beyond", "index_bound", "our_interest_for", "outside",
    "route_want", "on_want", "relation_room", "graft", "on_prune", "on_graft", "maintain_relations", "on_join",
    "wake_front", "write_waits", "free_room", "acquire_room", "leave_line", "track_in_flight", "window_release",
-   "window_timeout", "noted", "next_to_send", "drop_outside", "on_header_validated", "on_frame", "on_heartbeat",
-   "publish", "may_be_asked"]
+   "window_timeout", "noted", "next_to_send", "drop_group", "drop_outside", "on_header_validated", "on_frame",
+   "on_heartbeat", "publish", "may_be_asked"]
 
 /-- `seacast-lite.md`'s functions a record under `seacast.md` may name, kept all the way down. -/
 def kept : List String :=
   ["K", "N", "add_offer", "announcers", "ask_parked", "build_group", "choose_push", "close_promises",
-   "committed_descriptor", "drop_beyond", "drop_group", "drop_offer", "drop_stale_waits", "drop_tie", "expand", "front",
-   "group_id", "group_key", "guard_fails", "have_bits", "last_resort", "least_recently_tried", "ledger", "may_ask",
-   "message_id", "on_iwant", "outstanding", "over_ihave_limits", "owe", "parked", "promise_due", "rarest", "respond",
-   "retry_offer", "segment_length", "tie", "tie_room", "tied_to_root", "untried", "valid_descriptor", "valid_id",
-   "validate_chunk", "with_owed"]
+   "committed_descriptor", "drop_beyond", "drop_offer", "drop_stale_waits", "drop_tie", "expand", "front", "group_id",
+   "group_key", "guard_fails", "have_bits", "last_resort", "least_recently_tried", "ledger", "may_ask", "message_id",
+   "on_iwant", "outstanding", "over_ihave_limits", "owe", "parked", "promise_due", "rarest", "respond", "retry_offer",
+   "segment_length", "tie", "tie_room", "tied_to_root", "untried", "valid_descriptor", "valid_id", "validate_chunk",
+   "with_owed"]
 
 /-- The node's own helpers among the traced names, with their qualified names in the toy. -/
 def nodeOwn : List (String × String) :=
@@ -72,16 +72,16 @@ def foreign : List String :=
 def questions : List String :=
   ["accepted", "admitted", "admitted_group", "after", "authenticable", "bid_group", "block_of", "block_root",
    "candidates", "choice", "chunk_of", "close_promises_of_group", "connected", "cover_candidates", "deferred_offers",
-   "deliver", "duty_for", "enqueue", "expired", "families", "families_with_duty", "floor_candidates", "floor_links",
-   "gossip_eligible", "group_bits", "group_of", "has_room", "high_custody", "in_pushers", "interest_satisfied",
-   "joined_peers", "joined_types", "link_cover", "links", "live", "mark_seen", "merge_waiting", "node_id", "open_group",
-   "open_group_source", "open_link", "open_sampling_link", "our_join", "out_pushees", "own_id", "payload_of",
-   "penalise", "related", "release", "release_wanted_groups", "reserve", "resolve", "route_next", "runs_type",
-   "sample_without_replacement", "sampled_types", "seen", "send", "shuffled", "start", "store", "type_of",
-   "type_of_group", "uplink_class", "valid_have", "wake", "wants_family", "pop_owed_answer", "wire_size", "offers_in",
-   "cell_groups", "offered_us", "DECODE_AT_K", "DECODE_LATER", "REPAIR_TO", "cross", "decode", "derived_interest",
-   "family", "header_of", "index_count", "project", "threshold", "verify", "own_interest", "writing", "gossip_put",
-   "mesh_has", "gossip_remove_group", "gossip_ids"]
+   "deliver", "discard_paced", "discard_queued", "duty_for", "enqueue", "expired", "families", "families_with_duty",
+   "floor_candidates", "floor_links", "gossip_eligible", "group_bits", "group_of", "has_room", "high_custody",
+   "in_pushers", "interest_satisfied", "joined_peers", "joined_types", "link_cover", "links", "live", "mark_seen",
+   "merge_waiting", "node_id", "open_group", "open_group_source", "open_link", "open_sampling_link", "our_join",
+   "out_pushees", "own_id", "payload_of", "penalise", "related", "release", "release_wanted_groups", "reserve",
+   "resolve", "route_next", "runs_type", "sample_without_replacement", "sampled_types", "seen", "send", "shuffled",
+   "start", "store", "type_of", "type_of_group", "uplink_class", "valid_have", "wake", "wants_family",
+   "pop_owed_answer", "wire_size", "offers_in", "cell_groups", "offered_us", "DECODE_AT_K", "DECODE_LATER", "REPAIR_TO",
+   "cross", "decode", "derived_interest", "family", "header_of", "index_count", "project", "threshold", "verify",
+   "own_interest", "writing", "gossip_put", "mesh_has", "gossip_remove_group", "gossip_ids"]
 
 /-- The questions that no covered function loads, each with its reason. -/
 def questionsUnloaded : List (String × String) :=

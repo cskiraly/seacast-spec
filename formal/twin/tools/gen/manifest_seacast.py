@@ -12,9 +12,10 @@ The lists:
   `on_holding`'s path and `fill`'s, then §4.5's serving: `index_bound`, `our_interest_for`, `outside`, §4.10's
   `route_want`, and `on_want`, then §4.1's relations and §6.3's limit on them: `relation_room`, `graft`, `on_prune`,
   `on_graft`, `maintain_relations` and `on_join`, then §4.11's window and writer: `wake_front`, `write_waits`,
-  `free_room`, `acquire_room`, `leave_line`, `track_in_flight`, `window_release`, `window_timeout`, `noted` and
-  `next_to_send`, then §4.2's gate for cells: `drop_outside` and `on_header_validated`, then the roots: `on_frame`,
-  `on_heartbeat` and `publish`, then `may_be_asked`, which asks `offered_us` as a question.
+  `free_room`, `acquire_room`, `leave_line`, `track_in_flight`, `window_release`, `window_timeout`, `noted`,
+  `next_to_send` and `drop_group` (seacast-lite.md §4.6's statements, then the window's wake), then §4.2's gate
+  for cells: `drop_outside` and `on_header_validated`, then the roots: `on_frame`, `on_heartbeat` and `publish`,
+  then `may_be_asked`, which asks `offered_us` as a question.
 - KEPT: seacast-lite.md's functions that a record under seacast.md may name: those seacast-lite.md keeps all the way down
   under v2 (trace3.py's `seacast_kept` over the toy's two documents), less NODE_OWN's names. Of §7.1's window it
   holds `front` alone, which seacast.md's window calls unchanged.
@@ -67,14 +68,14 @@ COVERED = [
     "index_bound", "our_interest_for", "outside", "route_want", "on_want",
     "relation_room", "graft", "on_prune", "on_graft", "maintain_relations", "on_join",
     "wake_front", "write_waits", "free_room", "acquire_room", "leave_line", "track_in_flight", "window_release",
-    "window_timeout", "noted", "next_to_send",
+    "window_timeout", "noted", "next_to_send", "drop_group",
     "drop_outside", "on_header_validated",
     "on_frame", "on_heartbeat", "publish",
     "may_be_asked"]
 
 KEPT = [
     "K", "N", "add_offer", "announcers", "ask_parked", "build_group", "choose_push", "close_promises",
-    "committed_descriptor", "drop_beyond", "drop_group", "drop_offer", "drop_stale_waits", "drop_tie", "expand",
+    "committed_descriptor", "drop_beyond", "drop_offer", "drop_stale_waits", "drop_tie", "expand",
     "front", "group_id", "group_key", "guard_fails", "have_bits", "last_resort", "least_recently_tried", "ledger",
     "may_ask", "message_id", "on_iwant", "outstanding", "over_ihave_limits", "owe", "parked", "promise_due", "rarest",
     "respond", "retry_offer", "segment_length", "tie", "tie_room", "tied_to_root", "untried", "valid_descriptor",
@@ -116,7 +117,8 @@ QUESTIONS = [
     # the globals that covered functions load, classed as questions: each is answered from the tape
     "accepted", "admitted", "admitted_group", "after", "authenticable", "bid_group", "block_of", "block_root",
     "candidates", "choice", "chunk_of", "close_promises_of_group", "connected", "cover_candidates", "deferred_offers",
-    "deliver", "duty_for", "enqueue", "expired", "families", "families_with_duty", "floor_candidates", "floor_links",
+    "deliver", "discard_paced", "discard_queued", "duty_for", "enqueue", "expired", "families", "families_with_duty",
+    "floor_candidates", "floor_links",
     "gossip_eligible", "group_bits", "group_of", "has_room", "high_custody", "in_pushers", "interest_satisfied",
     "joined_peers", "joined_types", "link_cover", "links", "live", "mark_seen", "merge_waiting", "node_id",
     "open_group", "open_group_source", "open_link", "open_sampling_link", "our_join", "out_pushees", "own_id",
@@ -136,7 +138,7 @@ QUESTIONS = [
     # asked by the twin and loaded by no covered function: QUESTIONS_UNLOADED's
     "own_interest", "writing",
     # the context globals' uses, by their tape names: `gossip_history.put(f)` in forward and publish, `p in mesh` in
-    # unpush, `gossip_history.remove_group(g)` in drop_group, a kept function the twin runs as its own, and
+    # unpush, `gossip_history.remove_group(g)` in drop_group, and
     # `gossip_history.gossip_ids()` in on_heartbeat
     "gossip_put", "mesh_has", "gossip_remove_group", "gossip_ids"]
 

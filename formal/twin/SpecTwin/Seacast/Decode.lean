@@ -1,4 +1,5 @@
 import SpecTwin.Seacast.Probe
+import SpecTwin.Seacast.Window
 import SpecTwin.Sec46
 import SpecTwin.Sec61
 import SpecTwin.Sec72
@@ -14,7 +15,9 @@ lines. Each comes after every function it calls (`Seacast/Relations.lean`'s rule
   (`afterSeacast`), and `check_completion` and `reconsider` start `decode_group` through `start`, a question, as
   `seacast-lite.md`'s Lean does. So no block here is `mutual`.
 - **`seacast-lite.md`'s functions that v2 calls unchanged** run through `lite`: `drop_beyond`, `close_promises`,
-  `drop_group`, `add_offer`, `owe`, `held` and `tied_to_root`. The node's helpers are `Node61`'s questions:
+  `add_offer`, `owe`, `held` and `tied_to_root`. `drop_group` is this document's own, §4.11's
+  (`Seacast/Window.lean`): `seacast-lite.md` §4.6's statements, then the window's wake. The node's helpers are
+  `Node61`'s questions:
   `open_group` (SEACAST's binding writes more, but the question is the same), `store`, `start`,
   `penalise`, `close_promises_of_group`, `deliver` and `payload_of`.
 - **`chunks[g][i]`** is a read of another section's table, asked each time the Python reads it:
@@ -309,7 +312,7 @@ def decodeGroup (g : Group) : M2 m Unit := do
     branch "decode_group: expired meanwhile"
     return
   let some whole := whole
-    | lite (dropGroup g)                                        -- [D6]
+    | Seacast.dropGroup g                                       -- [D6]
       branch "decode_group: dropped"
   -- `[i for i in whole if not received[g].has(i)]`: rebuilt, and not received meanwhile
   let new ← (whole.map (·.1)).filterM fun i => do return !(← receivedBits g).has i
