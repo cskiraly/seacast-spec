@@ -199,7 +199,7 @@ class TypeParams:                                    # per object type; values i
 |---|---|---|---|---|
 | a group | one descriptor's chunks, at one slot | one column of one block | one row of one block | the proof of one signed beacon block |
 | group id | `group_key(group_id(descriptor), slot)`, the key of `seacast-lite.md` §1 | `(block_root, column)` | `(block_root, row)` | the block root: known from the header, before any chunk |
-| N | `descriptor.count` | the blob count | `NUMBER_OF_COLUMNS` = 128 | K: no code |
+| N | `descriptor.count` | the blob count | `NUMBER_OF_COLUMNS` = 128 | K: no code in this draft; a coded form is open (§6.3) |
 | K | `ceil(total_length / segment_size)` | N: no code across blobs | 64 | `ceil(proof_length / UNIT)`, from the header; at `proof_length` = 0 the block goes whole and there is no group |
 | `verify` | `seacast-lite.md`'s `validate_chunk`: the Merkle path to the committed root, and since v0.10 the copy's slot its block's; DEFER before the block | `verify_cell_kzg_proof_batch`, one cell index, many commitments, and the copy's slot its header's (REJECT otherwise, as v0.10's `validate_chunk`); DEFER before the header | the same, one commitment, many cell indices, and the same slot check | the index below K; the slice's length, `UNIT` for every index but the last and the rest for the last; its branch of `log2(MAX_STARK_PROOF_SIZE / UNIT)` hashes to the header's proof data root, and for the last slice every right-hand sibling the root of an all-zero subtree of its level; the copy's slot the header's (REJECT otherwise); DEFER before the header |
 | `decode` | `seacast-lite.md`'s `decode_and_reencode`: any K chunks to all N, or None if the root differs; a coded group's root commits the bytes its builder's compressor produced from the body, and whether a canonical compressor should fix those bytes is open (`seacast-lite.md` §1, "Open: the compressed bytes") | the cells present, if all are; nothing is rebuilt within a column (§4.6) | `recover_cells_and_kzg_proofs` from 64 | the verified slices by index, once all K are present; nothing is rebuilt within the group, as within a column (§4.6). The consumer joins them in index order and puts the proof back in the block, whose root is the header's |
@@ -415,11 +415,12 @@ wait. Whichever completes the block first ends the other's work.
 
 **The proposer publishes the header first, then the slices.** The proposer publishes the header
 ahead of the slices, as the link rule above sends it. It publishes the slices as any source publishes
-a group (`seacast-lite.md` §5.1, [c13]), and pushes each slice to R = 2 peers. A proposer whose
-configured uplink is at least the striping threshold (`STRIPE_UPLINK`) chooses them among all its
-connected peers on the topic. A slower one chooses them among its mesh. In a network where some
-nodes don't run the type, the proposer also publishes the whole block on the block topic. In such a
-network, a node that completes the slices first forwards the rebuilt block whole, once.
+a group (`seacast-lite.md` §5.1, [c13]), and pushes each slice to R peers. The proposer's R is open
+(§6.3), and 2 is currently recommended in this draft. A proposer whose configured uplink is at least
+the striping threshold (`STRIPE_UPLINK`) chooses them among all its connected peers on the topic. A
+slower one chooses them among its mesh. In a network where some nodes don't run the type, the
+proposer also publishes the whole block on the block topic. In such a network, a node that completes
+the slices first forwards the rebuilt block whole, once.
 
 ## 2. Messages
 
@@ -2794,6 +2795,8 @@ cross-fill ones under the row setting, the last by `check.py --doc seacast`.
 | `UNIT` | 16 KiB, or any 32 × 2^j bytes that divides `MAX_STARK_PROOF_SIZE` | 512 leaves; each halving adds one hash to the branch |
 | branch length | `log2(MAX_STARK_PROOF_SIZE / UNIT)`: 6 at 16 KiB | at `MAX_STARK_PROOF_SIZE` = 2^20 the proof's tree has 2^15 leaves of 32 bytes |
 | `MAX_HEADER_SIZE` | at least the header of a block that carries the most attestations and no attester slashing. Each attestation's voter bits (`aggregation_bits`) hold a bit for each validator of its slot's committees. So the bound grows with the validator count. With the most attestations, 16 (`MAX_ATTESTATIONS_PQ`), at 31,250 validators a slot, the header is about 71 KB. That is a million validators in all. A client prototype uses 64 KiB, which meets the bound at a devnet's validator count but not at a million | an attester slashing carries two proofs of up to `MAX_STARK_PROOF_SIZE` each; a block whose header is larger goes whole |
+| `R` at the proposer | **Open**: 2 is currently recommended in this draft | the simulations of the block used 2 at a home proposer, which pushes to its mesh, beside forwarding nodes at 4 or 6. No other value was measured for the block at the proposer |
+| erasure code | **Open**: none in this draft | a coded form lets any K of N slices rebuild the proof. Its chunks need a coded root under a signature: a new field in the block body, a second message the proposer signs, or the proof outside the block under a commitment in the body. The simulations ran the uncoded form only |
 | `R` at a forwarding node | **Open**: each node sets it within its bound (`seacast-lite.md` §8.3) | the payload's reference, 2, was measured at 1 MiB, coded (`seacast-lite.md` §8.3's Open). The tuning of November 2026 measured R = 4 at 256 KiB, coded (`seacast-lite-rationale.md` §9). The research harness's simulations of the block ran every forwarding node at 4 below 500 Mbps and 6 at or above. A client prototype run on a devnet uses the same values. No other degree was measured for an uncoded group of about 200 KB |
 
 **Open, for later study:**
