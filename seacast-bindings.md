@@ -222,13 +222,14 @@ class CellChunk(Container):            # 0x07
 
 ### 1.4 Limits
 
-Each kind has a bound on its body, from its types' static sizes (X6, limits before state):
+Each kind has a bound on its body, from its types' static sizes and, for a chunk, its object type's
+`MAX_CHUNK_SIZE` (`seacast.md` §6.3; X6, limits before state):
 
 | kind | the body's bound, uncompressed |
 |---|---|
 | JOIN, GRAFT, PRUNE | 17, 7, 6 (fixed) |
 | HAVE, WANT | 1 064, 1 065 (a full bitmap) |
-| CHUNK of the payload | 33 351 under design A (`MAX_SEGMENT_SIZE`, 14 proof steps, the descriptor's 51 bytes); 33 300 under design B, without the descriptor (`seacast-lite.md` §1, open) |
+| CHUNK of the payload | 33 351 under design A (the payload type's `MAX_CHUNK_SIZE` of 32 KiB, 14 proof steps, the descriptor's 51 bytes); 33 300 under design B, without the descriptor (`seacast-lite.md` §1, open) |
 | CHUNK of a cell | 199 091 (the header with `MAX_BLOB_COMMITMENTS_PER_BLOCK` commitments) |
 
 - **On the stream,** a receiver reads a frame's length and kind, and refuses a frame that cannot fit

@@ -1865,7 +1865,7 @@ versions and code, N = 2K for a coded group, the tree and the ids.
 |---|---|---|---|
 | `MAX_CHUNKS` | 256 | 6 | codec limit; above 2 MiB of SSZ, at the default `UNIT`, the group is plain |
 | `MAX_PLAIN_CHUNKS` | 8192 | 1 | every group fits one HAVE bitmap |
-| `MAX_SEGMENT_SIZE` | 32 KiB | 1 | twice the default `UNIT`, above snappy's worst-case expansion; a builder's own `UNIT` does not change it |
+| `MAX_SEGMENT_SIZE` | 32 KiB | 1 | twice the default `UNIT`, above snappy's worst-case expansion; a builder's own `UNIT` does not change it. `seacast.md` makes it the payload object type's `MAX_CHUNK_SIZE` (its §6.3), so that each object type states its own |
 | `MAX_HAVE_BYTES` | 1024 | 7 | 8192 indices |
 
 **Bounds.**

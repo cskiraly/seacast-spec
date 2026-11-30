@@ -38,6 +38,9 @@ Every digest of `toy/check.py` is as it was, under either document.
   count a connection's close as the timeout of each copy still in flight on it, which acknowledges
   the chunk at the close. Otherwise no rule bounds how long such a chunk waits for its
   acknowledgement, as before.
+- **Clarify `MAX_SEGMENT_SIZE`:** it is the payload type's `MAX_CHUNK_SIZE`, which `seacast.md` §6.3
+  now states for each object type as the most data bytes one of its chunks carries. A chunk over its
+  type's limit fails decoding before the receiver holds any state for the message. No value changes.
 - **Each document has a rationale file.** `seacast-lite.md` and `seacast.md` keep their rules,
   settings, definitions, code and Opens, under the same section numbers. The reasons behind the
   rules, and their history, are now in [`seacast-lite-rationale.md`](seacast-lite-rationale.md) and

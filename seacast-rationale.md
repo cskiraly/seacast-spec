@@ -1202,6 +1202,19 @@ seacast-figures.md, §4.3). What the limits protect is mostly bounded already: o
 at a time (`seacast-lite.md` §6.1), asks only for groups an installed block commits (§4.2), and the
 offer table's limits (`seacast-lite.md` §8.2).
 
+**`MAX_CHUNK_SIZE`, per object type.** `seacast-lite.md` carries one object type, the payload, so it
+states the payload's chunk limit, `MAX_SEGMENT_SIZE`, among its constants for every node. The limit
+belongs to the type: a payload's chunks are as large as its builder's `UNIT` makes them, while a
+cell's size is fixed by consensus. One value for every type either refuses some type's valid chunks
+or bounds the others loosely. And since `UNIT` is the builder's (`seacast-lite.md` §1), a value
+fixed for all also caps the chunks of a builder's cut. That cap comes from the default `UNIT`, not
+from a property of the protocol. So the protocol keeps the rule, X6's check before state, and each
+object type states the value among its limits (§6.3) and enforces it in its own checks, as the
+payload does through its chunk's decoding and `valid_descriptor`. Every node holds the same value
+for a type (§6.3). Where two nodes' values differ, a group that is valid in every other respect,
+whose chunk size lies between the two values, is accepted by one and refused by the other. So the
+value changes only with the type, at a fork.
+
 ## 7. Bindings `[D1]`
 
 **Where the gains are.** The libp2p stream and Waggle bindings are where X2's gains are had:
