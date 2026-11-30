@@ -23,7 +23,7 @@ also has a draft of a fourth object type, the post-quantum block's proof, for de
 
 - **The post-quantum block's proof is a draft object type** (`seacast.md` §1.7), for devnets of the
   post-quantum consensus specification. Each node sends the block's header, the signed block without
-  its proof, once on each link whose peer doesn't hold it yet, ahead of the first slice it sends
+  its proof, once on each link, unless it knows the peer holds it, ahead of the first slice it sends
   there. The proof travels uncoded, as its own SSZ slices of one size (`UNIT`), of which the last
   can be shorter, so that each slice can be checked against the block's signature. A node checks
   each slice against the header, by its branch to the proof's data root, and forwards it at once. A
