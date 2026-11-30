@@ -12,7 +12,7 @@ about those changes. `record/RECORD.md` says what the record ran, what it shows 
 its matrix of mutants, which an earlier version made, is tied to it.
 
 The twin has the same branches as the Python, with these restrictions, which its sources name:
-- An ask is an IWANT for one chunk. In the twin, an ask's id always has a group and an index; the tracer,
+- An ask is an IWANT for one chunk. In the twin, an ask's id always has a group and an index. The tracer,
   described below, refuses any other id.
 - Three recursions or loops are bounded: the recursion of `defer` through `on_validated`, the loop of
   `on_pace_tick`, and the loop of `next_to_send`. The number of jobs at entry bounds the loop of `on_pace_tick`.
@@ -23,11 +23,11 @@ Some tables use representations specific to the twin.
 ## How it is checked: trace replay
 
 A tracer runs the toy (`toy/`), which runs the code blocks of `seacast-lite.md`, or with `--doc seacast` those of
-`seacast.md`, directly. The tracer writes one record for each top-level call of a function that the twin covers; a call
+`seacast.md`, directly. The tracer writes one record for each top-level call of a function that the twin covers. A call
 of such a function from inside another such function is part of the record of its caller. A record holds what the call
 read and wrote in the node's own tables, what it asked of the rest of the node, and what it returned. The twin replays
 each call from the recorded state, with the recorded answers. It must read the same entries as the Python, though not
-necessarily as often or in the same order; it must write what the Python wrote and return what the Python returned.
+necessarily as often or in the same order. It must write what the Python wrote and return what the Python returned.
 
 A mutant is a twin with one rule changed. The mutants are there to show whether the traces are strong enough to
 tell a wrong twin from the right one. `check.sh` replays one mutant as a control and requires the replay to tell
@@ -79,7 +79,7 @@ Every function that the code blocks of `seacast-lite.md` define has a twin of th
 
 That makes 78 functions. The other sections (§0, §6.3, §7.3, §8, §9) define none. The twin also replays `held`, a
 function of the toy that says what a node holds: whether a chunk is in `mine` (§4.2). The code of §4.4, §6.1 and
-§7.2 calls `held`. The files of `SpecTwin/` are named for parts of the document; they do not follow its sections
+§7.2 calls `held`. The files of `SpecTwin/` are named for parts of the document. They do not follow its sections
 one to one.
 
 - The twin leaves out the helpers that `seacast-lite.md` names but does not write out, such as `resolve` and
@@ -103,12 +103,12 @@ one to one.
 
 The record (`record/`) holds outputs of one run of `record.sh`, and the matrix of the mutants, which runs of its
 own make. It names every trace of every cell of the toy's `check.py` under both documents, the hand traces and the
-directed sets, each by its hashes; the traces themselves are not kept. A directed set is a set of generated
-states, made to reach what the cells do not, with the toy's own functions called on them. The record also holds
-the reports of the replays and of the controls. The matrix shows which mutants the replay tells apart from the
-twin on the cells under `seacast-lite.md`, two hand traces and the directed sets. `record.sh` run from a fresh clone
-of `9f33f60`, as the record's run was, makes the traces again, and `record.sh --matrix K/N` makes each part of the
-matrix; `tools/mutants3.py --merge` reads the parts as one.
+directed sets, each by its hashes. The traces themselves are not kept. A directed set is a set of generated states,
+made to reach what the cells do not, with the toy's own functions called on them. The record also holds the reports
+of the replays and of the controls. The matrix shows which mutants the replay tells apart from the twin on the cells
+under `seacast-lite.md`, two hand traces and the directed sets. `record.sh` run from a fresh clone of `9f33f60`, as
+the record's run was, makes the traces again, and `record.sh --matrix K/N` makes each part of the matrix.
+`tools/mutants3.py --merge` reads the parts as one.
 
 ## The link to the Veil models
 
@@ -135,10 +135,10 @@ self-tests of two tools write fixtures to the system's temporary directory: `con
   the replay, and prints the count by section (the table above).
 - **mutants** checks that the text of each mutant occurs once in the twin, and that each mutant type-checks.
 - **screen** traces every cell, under both documents, with no message published, to get its header and its nodes
-  line; the replay reads those two lines.
-- **cells** traces and replays the toy's cell `none` (under `seacast-lite.md`); its digest must be the one in the
+  line. The replay reads those two lines.
+- **cells** traces and replays the toy's cell `none` (under `seacast-lite.md`). Its digest must be the one in the
   toy's `golden.txt`.
-- **small** traces and replays small hand runs (under both documents); the digest of each must be that of the
+- **small** traces and replays small hand runs (under both documents). The digest of each must be that of the
   same run untraced.
 - **directed** traces and replays the directed sets.
 - **replays** checks that every replay read its trace to the end, with no record mismatched, and made every read
@@ -149,9 +149,11 @@ self-tests of two tools write fixtures to the system's temporary directory: `con
 - **controls** and **perturbed** run checks with a result written for each. Most must fail, each for its own
   reason: they replay a mutant, alter records and headers, cut a trace short, use a trace of another tree, and run
   a tracer that perturbs what the toy reads. A few of the content line's controls must pass instead, each leaving
-  the trace as it was: the same tree traced from another place, a bytecode file planted beside a source of the
-  toy, a planted module on `PYTHONPATH`, which the isolated tracer does not load, and edits of prose and of
-  READMEs.
+  the trace as it was:
+  - the same tree traced from another place;
+  - a bytecode file planted beside a source of the toy;
+  - a planted module on `PYTHONPATH`, which the isolated tracer does not load;
+  - edits of prose and of READMEs.
 
 `record.sh` runs `check.sh --record`. It covers every cell, under both documents, with more controls, and takes
 hours on a server.
@@ -171,4 +173,4 @@ endings (CRLF) changes the hash of each file whose bytes it changes, but not the
 - `Main.lean` is the replay: the executable that a trace is piped through.
 - `tools/` holds the tracer, the mutants, the directed sets and the checks of the checks (`tools/README.md`).
 - `record/` holds the record (`record/RECORD.md`).
-- `check.sh` runs the quick check; `record.sh` runs `check.sh --record` (above).
+- `check.sh` runs the quick check. `record.sh` runs `check.sh --record` (above).
