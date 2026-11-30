@@ -15,7 +15,7 @@ states.
 
 | decision | where in `seacast.md` |
 |---|---|
-| `[D1]` identity and bindings (decided: a protocol of its own, carried by its bindings, in their own document since 2026-11-17, three when decided and four by carrier since 2026-11-21; a bridge to the stock path is outside this version) | §7, `seacast-bindings.md`; §0's "what is assumed" |
+| `[D1]` identity and bindings (decided: a protocol of its own, carried by its bindings, in their own document since 2026-11-17, three when decided and four by carrier since 2026-11-21; a bridge to the stock path is outside this version) | §7, `seacast-bindings.md`; §0's "This document assumes four things" |
 | `[D2]` two bitmaps, WANT per recipient, no need bitmap (decided, as written) | §2 `Want`, `on_want`, `wants_from_me` |
 | `[D3]` two claims (decided, as written) | §2 `Have`, §1.5, §4.6 |
 | `[D4]` repair's parameters (decided: EIP-8371's phases, rebuilt cells pushed to the custodians lacking them, `DEFER_WINDOW` 1 s, `REPAIR_BUDGET` an option, off; the repair floor at least one link to a custodian of each column) | `TypeParams.DECODE_AT_K`, `DECODE_LATER`, `REPAIR_TO`, `DEFER_WINDOW`; §6.3's `REPAIR_SAMPLE`, `REBUILT_SEEN`, `ALARM_WAIT`; §4.6 `check_completion`, `reconsider`, `push_rebuilt` |

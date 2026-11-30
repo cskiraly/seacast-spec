@@ -41,6 +41,8 @@ window's timeout. Every digest of `toy/check.py` is as it was, under either docu
   before the claim it would contradict, and in `seacast.md` §4.5, that a WANT ignored at either of
   its two bounds is not penalised. `seacast-lite.md` §7.1 now says that whether the normal lane's
   control should bypass the window is open, which only §9 said before.
+- **`seacast.md` reads in plain sentences.** Its prose is rewritten for readability, with no rule
+  changed.
 - **Obligation words are BCP 14 key words** (RFC 2119, RFC 8174) where they bind, such as MUST and
   MAY, in capitals. §0 of each document, the bindings' included, says how a rule stated without one
   binds.

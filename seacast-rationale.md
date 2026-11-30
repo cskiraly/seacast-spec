@@ -3,10 +3,14 @@
 This file holds the rationale, evidence and history that accompany [`seacast.md`](seacast.md). It states no rule: the rules are in `seacast.md`, and where the two differ, `seacast.md` holds. Its sections carry `seacast.md`'s numbers and titles, and its text stands as it was written there: "this document" and the section numbers in it refer to `seacast.md`, and "above" and "below" may point to this file or to `seacast.md`.
 
 *The name dates from 2026-10-19; `seacast-lite.md`'s protocol, now SEACAST Lite, was
-published at v0.4 as Informed Diffusion, which now names SEACAST's diffusion part (§0, "The
-parts"). Up to v0.11.1 this file was `protocol-v2.md` and `seacast-lite.md` was `protocol.md`.*
+published at v0.4 as Informed Diffusion, which now names SEACAST's diffusion part (§0, "SEACAST
+has six parts"). Up to v0.11.1 this file was `protocol-v2.md` and `seacast-lite.md` was `protocol.md`.*
 
 *This document began as draft 1, of 2026-10-07.*
+
+*Draft 0 of `seacast.md` (2026-10-06) was written without running it, and draft 1 is what executing
+it changed. When `seacast.md` was first written, `seacast-lite.md` was draft v0.3. It has been
+v0.13.0-rc.1 since 2026-11-25, with the same section numbers as draft v0.3.*
 
 ## 1. Notions
 

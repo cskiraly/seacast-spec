@@ -1,107 +1,122 @@
 # SEACAST: the protocol on its own notions
 
-> This document defines SEACAST, and its decisions are taken (§8). The toy runs its code, and the
-> Lean twin replays the toy's traces of it; the research harness's simulations ran only designs that
-> it contains as settings (§6.2). It is not model-checked, except that §4.1's JOIN and answered
-> GRAFT (messages defined in §2) were checked exhaustively for one link and one relation in small
+> This document defines SEACAST. All of its design decisions are taken, and §8 points to the record
+> of each one. The toy runs the document's code, and the Lean twin replays the toy's traces of it.
+> The research harness simulated only designs that SEACAST contains as settings (§6.2). This
+> document is not model-checked, with one exception: the JOIN and the answered GRAFT of §4.1 (§2
+> defines both messages) were checked exhaustively for one link and one relation, within small
 > bounds.
 
-*SEACAST stands for Segmented, Encoded, Availability-sampled broadCAST (the E could also read
-Elastic). The toy runs this document with `--doc seacast`.*
+*SEACAST stands for Segmented, Encoded, Availability-sampled broadCAST. The E could also stand for
+Elastic. The toy runs this document with `--doc seacast`.*
 
-*This document is a sibling of [`seacast-lite.md`](seacast-lite.md),
-which defines SEACAST Lite; SEACAST contains that protocol as its tier 4 setting, with the
-differences that §6.1 lists. That document was draft v0.3 when this was written and has been
-v0.13.0-rc.1 since 2026-11-25, with the same section numbers. Below, `seacast-lite.md` means that document
-as it is now, and "v0.3" means draft v0.3 itself, for its own rules.*
+*This document has a sibling, [`seacast-lite.md`](seacast-lite.md), which defines SEACAST Lite.
+SEACAST contains SEACAST Lite as its tier 4 setting, with the differences that §6.1 lists. When
+this document names `seacast-lite.md`, it means that document as it is now. When it names "v0.3",
+it means draft v0.3 of that document and the rules of that draft. Each new version of
+`seacast-lite.md` is carried into this document in the same way: §5 maps what carries over, and
+[`seacast-decisions.md`](seacast-decisions.md) lists the versions carried so far.*
 
-*Each later version of `seacast-lite.md` is carried into this document in the same way; §5 maps what
-carries over, and [`seacast-decisions.md`](seacast-decisions.md) lists the versions
-carried.*
+*This document defines SEACAST's notions, messages, state and event handlers. For scheduling, it
+takes over the rules that the tier 4 setting measured (§6.2), unchanged where §5 says so. A label
+from `[D1]` to `[D12]` marks each design decision, and
+[`seacast-decisions.md`](seacast-decisions.md) records where each one applies and what was decided
+(§8).*
 
-*This document defines the notions, the messages, the state and the event handlers; the scheduling
-that tier 4 (§6.2) measured carries over unchanged where §5 says so. Every design decision is
-marked `[D1]` … `[D12]`, and [`seacast-decisions.md`](seacast-decisions.md) records where
-each bites and what was decided (§8). The toy runs this document on top of `seacast-lite.md`'s
-(`toy/run.py --doc seacast`): `seacast-lite.md`'s blocks are loaded first, this document's after them, and
-the tier 4 setting is checked against its own recorded cells, which §6.1 compares with
-`seacast-lite.md`'s. Draft 0 (2026-10-06) was written without running; draft 1 is what executing it
-changed.*
+*The toy runs this document on top of `seacast-lite.md` (`toy/run.py --doc seacast`). It loads the
+code blocks of `seacast-lite.md` first and the code blocks of this document after them. It checks
+the tier 4 setting against that setting's own recorded cells, and §6.1 compares those cells with the
+ones recorded for `seacast-lite.md`.*
 
-*[`seacast-figures.md`](seacast-figures.md) gives the figures behind this document's
-reasons, each with its conditions.*
+*[`seacast-figures.md`](seacast-figures.md) gives the figures behind this document's reasons, each
+with its conditions.*
 
 ## 0. How to read this
 
-*The reasons and history behind this document's rules: [`seacast-rationale.md`](seacast-rationale.md).*
+*The reasons and the history behind this document's rules are in
+[`seacast-rationale.md`](seacast-rationale.md).*
 
-**How it is organized.**
-- §1 to §3 define the notions (§1), the messages (§2) and the state a node keeps (§3).
-- §4 defines what a node does at each event: joining and keeping its relations, the arrival of each
-  message, forwarding, completion and repair, publishing, the heartbeat, sampling and sending.
-- §5 maps what carries over from `seacast-lite.md` unchanged.
-- §6 gives the settings: `seacast-lite.md` as one, the five designs, and the parameters, limits and
-  constants.
-- §7 says what every binding provides, and what the bindings differ in.
+**The document is organized as follows.**
+- §1 to §3 define the notions (§1), the messages (§2) and the state that a node keeps (§3).
+- §4 defines what a node does at each event. It joins and keeps its relations, it handles each
+  message that arrives, it forwards, it completes and repairs, it publishes, it runs its heartbeat,
+  it samples, and it sends.
+- §5 maps what this document takes over from `seacast-lite.md` unchanged.
+- §6 gives the settings: `seacast-lite.md` as a setting (§6.1) and the five designs (§6.2). It also
+  gives the parameters, limits and constants (§6.3).
+- §7 says what every binding provides, and how the bindings differ.
 - §8 points to the record of the decisions.
-- The glossary, after §8, defines the document's terms and its labels.
+- The glossary, after §8, defines the document's terms and labels.
 
-**Four companion documents** go with this one:
-- [`seacast-rationale.md`](seacast-rationale.md) gives the reasons behind the rules and their history, under this document's
-  section numbers.
-- [`seacast-bindings.md`](seacast-bindings.md) defines the bindings: how each carries the
-  messages, SEACAST's message encoding, and the bytes of the libp2p stream and Waggle bindings.
-- [`seacast-decisions.md`](seacast-decisions.md) records each decision: when it was taken,
-  what was not taken and why, and the runs behind it.
-- [`seacast-figures.md`](seacast-figures.md) gives the figures behind the reasons, the toy's
-  and a few of the research harness's, each with its conditions.
+**Four companion documents go with this one.**
+- [`seacast-rationale.md`](seacast-rationale.md) gives the reasons behind the rules, and their
+  history, under this document's section numbers.
+- [`seacast-bindings.md`](seacast-bindings.md) defines the bindings. It says how each binding
+  carries the messages, how SEACAST encodes its messages, and which bytes the libp2p stream and
+  Waggle bindings send.
+- [`seacast-decisions.md`](seacast-decisions.md) records each decision: when it was taken, which
+  alternatives were not taken and why, and the runs behind it.
+- [`seacast-figures.md`](seacast-figures.md) gives the figures behind the reasons, each with its
+  conditions. They are the toy's figures and a few of the research harness's.
 
-Gossipsub bundles its notions: a *topic* is the namespace, the unit of subscription, the unit of
-the mesh, the scope of scoring and the rendezvous; a *subscription* means "everything here", is
-announced to every peer and invites GRAFTs; the *mesh* is one symmetric pusher set per topic and the
-scope of IDONTWANT; *gossip* is message ids sent to a few random non-mesh peers per heartbeat.
-`seacast-lite.md` runs inside those notions and loosens them from within: it uses chunks as messages,
-carries HAVE bitmaps inside IDONTWANT and IHAVE and asks by index inside IWANT, and its source
-stripes over every connection. This document unbundles them. What a node receives (*interest*), what
-it does for others (*duty*), whom it pushes to and for which indices (the *push relation*, per
-family and colour: §1.1, §1.4), whom it tells what it holds (the *announce relation*), and where it
-finds peers (*rendezvous*) are five separate things, each with its own parameter. Variant C of the
-posts, one topic per index with everyone subscribed, and `seacast-lite.md`, one topic with one mesh, are
-two settings of the same protocol (§6).
+**SEACAST separates notions that gossipsub bundles together.** In gossipsub, a *topic* is at once
+the namespace, the unit of subscription, the unit of the mesh, the scope of scoring and the
+rendezvous. A *subscription* means "everything here": it is announced to every peer, and it invites
+GRAFTs. The *mesh* is one symmetric set of pushers per topic, and it is also the scope of
+IDONTWANT. *Gossip* sends message ids to a few random peers outside the mesh at each heartbeat.
+`seacast-lite.md` runs inside these notions and loosens them from within. It uses chunks as
+messages, it carries HAVE bitmaps inside IDONTWANT and IHAVE, and it asks by index inside IWANT. Its
+source stripes over every connection. This document takes the notions apart into five separate
+things, each with its own parameter:
+- what a node receives, its *interest*;
+- what it does for others, its *duty*;
+- whom it pushes to, and for which indices, its *push relation*, kept per family and colour (§1.1,
+  §1.4);
+- whom it tells what it holds, its *announce relation*;
+- where it finds peers, its *rendezvous*.
 
-**What is assumed and not restated.** The consensus-side objects and their verification are
-assumed: the payload's descriptor committed in the bid and its Merkle tree over Reed–Solomon chunks
-(`seacast-lite.md` §1), the `DataColumnSidecar` header and the KZG cell proofs (Fulu `das-core`, the
-partial-columns spec), and RowDAS's rows (EIP-8371). Rendezvous and discovery are assumed: how a
-node finds peers that share an object type and a family (gossipsub topics where they exist, the
-ENR's `cgc` and node ids); this document assumes a set of connected peers per object type and
-defines what happens on those connections. On the bindings that run on libp2p, the libp2p
-connection and its framing are assumed. The native QUIC binding, a draft, runs on a QUIC connection
-of its own, with framing of its own (`seacast-bindings.md` §7). Gossipsub itself is *not*
-assumed: what it provided, the pusher set, suppression, announcements and pulls, is defined here,
-and the bindings that run on gossipsub (§7, `seacast-bindings.md`) say how the result is carried on
-its wire. `seacast-lite.md`'s code is assumed where §5 says a function carries
-over: this document redefines what changes and names what it keeps.
+Variant C of the posts has one topic per index, with everyone subscribed. `seacast-lite.md` has one
+topic with one mesh. Both are settings of the same protocol (§6).
 
-**What is normative.** Sections 1 to 3, the notions, the messages and the state, are what both ends
-of a link MUST agree on. Section 4 combines each node's local scheduling with the meaning of the
-messages: what a holding, an offer, an ask, a claim and an acknowledgement promise. A client MAY
+**This document assumes four things and does not restate them.**
+- It assumes the consensus-side objects and their verification. These are the payload's
+  descriptor, which the bid commits, with its Merkle tree over Reed–Solomon chunks
+  (`seacast-lite.md` §1); the `DataColumnSidecar` header and the KZG cell proofs (Fulu's `das-core`
+  and the partial-columns spec); and RowDAS's rows (EIP-8371).
+- It assumes rendezvous and discovery, that is, how a node finds peers that share an object type
+  and a family. Gossipsub topics serve where they exist, and so do the ENR's `cgc` and node ids. For
+  each object type, this document starts from a set of connected peers and defines what happens on
+  those connections.
+- On the bindings that run on libp2p, it assumes the libp2p connection and its framing. The native
+  QUIC binding, still a draft, runs on a QUIC connection of its own and frames messages its own way
+  (`seacast-bindings.md` §7).
+- Where §5 says that a function carries over, it assumes the code of `seacast-lite.md`. This
+  document redefines what changes and names what it keeps.
+
+It does *not* assume gossipsub itself. It defines here what gossipsub provided: the set of pushers,
+suppression, announcements and pulls. The bindings that run on gossipsub say how the result
+travels on gossipsub's wire (§7, `seacast-bindings.md`).
+
+**Both ends of a link MUST agree on sections 1 to 3,** which define the notions, the messages and
+the state. Section 4 combines each node's local scheduling with the meaning of the messages, that
+is, with what a holding, an offer, an ask, a claim and an acknowledgement promise. A client MAY
 schedule differently without breaking interoperability, provided those meanings hold. Section 5
-names `seacast-lite.md`'s scheduling that carries over, section 6 the settings, section 7 the
-bindings and section 8 the decisions, with what was not taken.
+names the scheduling of `seacast-lite.md` that carries over. Section 6 gives the settings, section 7
+describes the bindings, and section 8 points to the decisions and to the alternatives not taken.
 
-**Key words.** The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD",
-"SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be
-interpreted as described in BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119),
-[RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)) when, and only when, they appear in all
-capitals, as shown here. Most rules are stated without them, in the indicative ("an ask beyond the
-limit is ignored"). Such a rule binds as the paragraph above says: the definitions of sections 1 to
-3, and what each message means, bind every node as a MUST does, and a client MAY change the
-scheduling while those meanings hold. Capitals inside quotation marks are the quoted documents' own.
+**This document uses the BCP 14 key words.** The key words "MUST", "MUST NOT", "REQUIRED", "SHALL",
+"SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this
+document are to be interpreted as described in BCP 14
+([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174))
+when, and only when, they appear in all capitals, as shown here. Most rules do not use them and are
+stated in the indicative ("an ask beyond the limit is ignored"). Such a rule binds as the previous
+paragraph says. The definitions in sections 1 to 3, and what each message means, bind every node as
+a MUST does. A client MAY change the scheduling while those meanings hold. Capitals inside
+quotation marks belong to the documents quoted.
 
-**The parts.** SEACAST has six parts, named for what they do. Three carry message semantics that
-both ends MUST share; two are local policy, which a client MAY change while the meanings hold; the
-last says how the messages travel. Named mechanisms inside a part keep their own names.
+**SEACAST has six parts, named for what they do.** Three of them carry message semantics that both
+ends MUST share. Two are local policy, which a client MAY change while the meanings hold. The last
+one says how the messages travel. A named mechanism inside a part keeps its own name.
 
 | part | what it does | sections | mechanisms inside |
 |---|---|---|---|
@@ -112,34 +127,38 @@ last says how the messages travel. Named mechanisms inside a part keep their own
 | source distribution *(local)* | how a source releases a group: batch order, striping, its paced holding; any node holding chunks first is a source (§1.6) | §4.7 | striped publishing |
 | wire bindings | how the messages travel: the libp2p stream, Waggle, gossipsub and partial-messages bindings (`seacast-bindings.md` §2 to §5), and the native QUIC binding as a draft (§7 there) | §7; `seacast-bindings.md` | |
 
-The heartbeat (§4.8) drives three of them: relation upkeep, announcement gossip and pacing.
-Outside the parts, and assumed above, are the object type's interface (§1.1: indices,
-verification, decoding, projection across groups) and peer discovery, with the connectivity that
-repair's floor and sampling's coverage floor ask of it (§4.6, `REPAIR_FLOOR`; §1.3,
-`SAMPLE_COVER`). *Colour* partitions a group's indices; it is not a subnet. *Family* is the key of
-a relation, not necessarily a custody group.
+The heartbeat (§4.8) drives three of the parts: it keeps the relations up, it sends announcement
+gossip, and it paces. The interface of an object type lies outside the parts: its indices,
+verification, decoding and projection across groups (§1.1). So does peer discovery, together with
+the connectivity that two floors ask of it: repair's floor (`REPAIR_FLOOR`, §4.6) and sampling's
+coverage floor (`SAMPLE_COVER`, §1.3). This document assumes both, as said above. *Colour*
+partitions the indices of a group, and it is not a subnet. *Family* is the key of a relation, and a
+family need not be a custody group.
 
-**Conventions.** The code is Python-like pseudocode in the style of the consensus specs, as in
-`seacast-lite.md`. A comment `# [c8]` marks a card of the posts (`seacast-lite.md`'s introduction lists the
-cards and the posts), and `# [D5]` marks one of §8's decisions, where it bites. State and helpers
-keep `seacast-lite.md`'s names wherever the object is the same (`peer_has`, `pushed`, `holders`,
-`mine`, `received`); the header of a group is `seacast-lite.md`'s `desc`, read here as `hdr`. New
-helpers are listed in §3.
+**The code follows the conventions of `seacast-lite.md`.** It is Python-like pseudocode in the
+style of the consensus specs. A comment such as `# [c8]` marks a card of the posts, and the
+introduction of `seacast-lite.md` lists the cards and the posts. A comment such as `# [D5]` marks
+where one of §8's decisions applies. State and helpers keep the names of `seacast-lite.md` wherever
+the object is the same (`peer_has`, `pushed`, `holders`, `mine`, `received`). The header of a group
+is what `seacast-lite.md` calls `desc`, and this document calls it `hdr`. §3 lists the new helpers.
 
-**Requirement labels.** The requirement labels the text cites, such as I3 or R5, and the tag [P4]
-are defined in the glossary.
+**The glossary defines the requirement labels** that the text cites, such as I3 or R5, and the tag
+[P4].
 
-**Numbers.** The figures measured for this draft, each with its conditions, are in
-[`seacast-figures.md`](seacast-figures.md), grouped by the section that cites them.
+**[`seacast-figures.md`](seacast-figures.md) holds the measured figures,** each with its conditions,
+grouped by the section that cites them.
 
 ## 1. Notions
 
 ### 1.1 Objects, groups, chunks, families
 
-An **object type** `T` is the consensus side's contribution: what an index space is, how one chunk
-is verified alone (level 1), how a set of chunks is checked for consistency and what a holder of
-enough chunks can rebuild (level 2, one operation: decode, re-encode, compare), how a receiver
-learns the header that the verifier needs, and how a chunk maps onto groups.
+An **object type** `T` is what the consensus side contributes. It says the following:
+- what an index space is;
+- how one chunk is verified alone (level 1);
+- how a set of chunks is checked for consistency, and what a holder of enough chunks can rebuild
+  (level 2, one operation: decode, re-encode, compare);
+- how a receiver learns the header that the verifier needs;
+- how a chunk maps onto groups.
 
 ```python
 class ObjectType:                                    # T: one kind of object, a protocol parameter
@@ -208,170 +227,182 @@ class TypeParams:                                    # per object type; values i
 | `family` | one family | the column index | the row's subnet (EIP-8371: `ROW_SUBNET_COUNT` subnets, a node's one from its id, rows mapped to subnets per slot) |
 | `derived_interest` | all | all of the column if `c ∈ get_custody_groups(node_id, cgc)`, else none | all of the row if it is the node's row subnet, else none |
 
-A **group** `g` is one instance of an object type: its id is computable before any chunk of it
-exists (`seacast-lite.md` §1; partial columns; the RowDAS design §4), so a receiver can hold state for
-it, exchange bitmaps about it and ask for it before it holds anything. Its **header** arrives
-through the object type's gate and is what the verifier needs. A **chunk** is one index of a group
-with the proof that verifies it alone; `project` says which (group, index) pairs it fills, one for
-the payload and two for a cell, which belongs to a column and to a row (R4). A **family** is the key
-on which relations are formed (§1.3): where interest is structured, as custody is, a node needs
-pushers for each family it has duty in, and the rendezvous is per family (one topic per column).
+A **group** `g` is one instance of an object type. Its id can be computed before any chunk of it
+exists (`seacast-lite.md` §1; partial columns; the RowDAS design §4). So a receiver can hold state
+for a group, exchange bitmaps about it and ask for it before it holds anything. A group's **header**
+arrives through the object type's gate, and it is what the verifier needs. A **chunk** is one index
+of a group, with the proof that verifies the chunk alone. `project` says which (group, index) pairs
+a chunk fills. A chunk of the payload fills one pair, and a cell fills two, because a cell belongs
+to a column and to a row (R4). A **family** is the key on which relations are formed (§1.3). Where
+interest is structured, as custody is, a node needs pushers for each family it has duty in, and the
+rendezvous is per family (one topic per column).
 
 ### 1.2 Interest and duty
 
-**Interest** is what a node is to receive of a group (FullDAS). It comes in three kinds, declared
-per link and object type at JOIN (§2):
+**Interest** is what a node is to receive of a group (FullDAS). A node declares its interest per
+link and object type at JOIN (§2), as one of three kinds:
 
-- `ALL`: the whole object; completion is K distinct chunks and a decode where the type has a code,
-  or every index where it has none;
-- `DERIVED`: computed by both ends from the node id and the JOIN's `custody_count`
-  (`T.derived_interest`), so a custodian never has to say what it wants;
-- `DECLARED`: told per group and per peer, in a WANT (§2); a sample is declared this way. The WANT
-  MAY precede the chunks: it is a standing request, answered when the peer holds them (§4.10), so a
-  sampler needs no offer and no promise timer, and the peer learns nothing about the sampler's
-  other samples.
+- `ALL` is the whole object. Completion is K distinct chunks and a decode where the type has a code,
+  or every index where it has none.
+- `DERIVED` interest is computed by both ends from the node id and the JOIN's `custody_count`
+  (`T.derived_interest`). So a custodian never has to say what it wants.
+- `DECLARED` interest is told per group and per peer, in a WANT (§2). A sample is declared this way.
+  The WANT MAY precede the chunks. It is a standing request, answered when the peer holds them
+  (§4.10). So a sampler needs no offer and no promise timer, and the peer learns nothing about the
+  sampler's other samples.
 
 A node may also have interest in a group that it declares on no link, when its interest on another
-axis brings every chunk of that group: a supernode, custodian of every column, holds every row
-whole once its columns arrive, so it keeps every row with interest `ALL` and no peer offers it row
-cells or counts it among a row's members (§4.6, the second phase).
+axis brings every chunk of that group. A supernode is an example. It custodies every column, so it
+holds every row whole once its columns arrive. So it keeps every row with interest `ALL`, and no
+peer offers it row cells or counts it among a row's members (§4.6, the second phase).
 
-**Duty** is what a node does for others, and the node declares it at JOIN. With `FORWARD`, the node
-holds push and announce relations for the object type and forwards what it receives into others'
-interest; with `NONE`, it receives only. Serving is independent of duty: any node answers asks for
-what it holds, within the serving limit (§4.5). A node with duty `FORWARD` also takes a routed
-sample request for what it does not hold, and passes it one step on (§4.10). A sampler joins as
-`(DECLARED, NONE)`; a custodian joins as `(DERIVED, FORWARD)`; every node on the payload joins as
-`(ALL, FORWARD)`. Interest and duty are per link, so one node may be a custodian towards its custody
-peers and a sampler towards others; nothing a node declares on one link is announced on another.
+**Duty** is what a node does for others, and the node declares it at JOIN. With duty `FORWARD`, the
+node holds push and announce relations for the object type, and it forwards what it receives into
+others' interest. With duty `NONE`, it only receives. Serving does not depend on duty: any node
+answers asks for what it holds, within the serving limit (§4.5). A node with duty `FORWARD` also
+takes a routed sample request for what it does not hold, and passes it one step on (§4.10).
+
+A sampler joins as `(DECLARED, NONE)`, and a custodian joins as `(DERIVED, FORWARD)`. Every node on
+the payload joins as `(ALL, FORWARD)`. Interest and duty are per link. So one node may be a
+custodian towards its custody peers and a sampler towards others. Nothing a node declares on one
+link is announced on another.
 
 ### 1.3 Links, joins and relations
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §1.3.*
+*The reasons and the history behind this section are in §1.3 of [`seacast-rationale.md`](seacast-rationale.md).*
 
-A **link** is a connection on which both ends have exchanged a JOIN for an object type. On a link a
-node keeps, per object type and family, two **relations**:
+A **link** is a connection on which both ends have exchanged a JOIN for an object type. On a link, a
+node keeps two **relations** per object type and family:
 
-- the **push relation** `push_out[p][T][fam]`: the set of colours (§1.4) for which this node pushes
-  chunks of that family to `p` eagerly, and `push_in[p][T][fam]`: the colours for which `p` pushes
-  to this node. They are negotiated by GRAFT and PRUNE (§2, §4.1) with a direction, so they need
-  not be symmetric: a node's uplink sizes its out-relations (card 17), and its need sizes its
-  in-relations;
-- the **announce relation**: whom this node tells what it holds. It always contains every peer that
-  may push to it, since that is what makes a holding a suppression and an acknowledgement, and every
-  peer it pushes to, which it offers what it chose not to push; beyond that its width is a
-  parameter `[D5]`.
+- In the **push relation**, `push_out[p][T][fam]` is the set of colours (§1.4) for which this node
+  pushes chunks of that family to `p` eagerly. `push_in[p][T][fam]` is the set of colours for which
+  `p` pushes to this node. They are negotiated by GRAFT and PRUNE with a direction (§2, §4.1), so
+  they need not be symmetric. A node's uplink sizes its out-relations (card 17), and its need sizes
+  its in-relations.
+- The **announce relation** is the set of peers whom this node tells what it holds. It always
+  contains every peer that may push to it, since that is what makes a holding a suppression and an
+  acknowledgement. It always contains every peer it pushes to as well, and it offers those peers what
+  it chose not to push. Beyond these two sets of peers, its width is a parameter `[D5]`.
 
 The **suppression scope** of a group is the set of peers that may push it to us. `seacast-lite.md`'s
-mesh is the case where both relations are the same symmetric set of eight and the scope is the mesh.
-A type whose relation is symmetric (`SYMMETRIC`, as `seacast-lite.md`'s mesh, §6.1) keeps it as one
-relation both ways, grafted and pruned with direction `BOTH` (§4.1).
+mesh is the case where both relations are the same symmetric set of eight, and the scope is the
+mesh. A type whose relation is symmetric keeps it as one relation both ways (`SYMMETRIC`, as
+`seacast-lite.md`'s mesh, §6.1). That relation is grafted and pruned with direction `BOTH` (§4.1).
 
-**Sampling links and the coverage floor** `[D12]`. A sample is served by a peer whose interest holds
-it (§4.10), so a node that samples an object type keeps, for every family of the type, at least
-`SAMPLE_COVER` links that serve it (a parameter of the object type, set at two covers; §6.3): links
-whose peer's interest holds every index of the family's groups, a custodian of the column by its
-derived interest or a peer with interest `ALL`.
-- **Every link counts**, whatever it was opened for, but a peer of **high custody** (more than the
+**A node that samples keeps a coverage floor of links** `[D12]`. A sample is served by a peer whose
+interest holds it (§4.10). So a node that samples an object type keeps, for each family of the type,
+at least `SAMPLE_COVER` links that serve that family. `SAMPLE_COVER` is a parameter of the object
+type, set at two covers (§6.3). The links that serve a family are those whose peer's interest holds every index of
+the family's groups. Such a peer is a custodian of the column by its derived interest, or a peer
+with interest `ALL`.
+- **Every link counts, whatever it was opened for.** But a peer of **high custody** (more than the
   base custody count, or interest `ALL`: a supernode, a row reconstructor, a source) counts for at
   most `COVER_HIGH` families.
-- **What the node's links leave short, the rendezvous closes with sampling-only links**, on which
-  the node joins as `(DECLARED, NONE)` (§1.2; on gossipsub's wires, a connection with no
-  subscription, §7). It closes what it can at each heartbeat, taking first a candidate that covers
-  the most families still short; a family that no candidate covers waits for the next heartbeat
-  (`keep_coverage`, §4.1). Such a link carries no relation, no push and no offer, since the peer's
-  interest towards the node is empty until a WANT names a sample; it costs the peer a connection and
-  what it serves, within its serving limit.
-- **The links are chosen by custody computed from node ids** (`T.derived_interest` from the id and
-  the custody count the rendezvous gives, the ENR's `cgc`; §4.1, `keep_coverage`), before and
-  independently of any sample, for every family alike. A node's custody counts, not what it holds
-  as a source (§1.6).
-- **This floor is on links, not on a relation:** §1.4's floor counts in-pushers per colour. What it
+- **The rendezvous closes what the node's links leave short, with sampling-only links.** On such a
+  link, the node joins as `(DECLARED, NONE)` (§1.2). On gossipsub's wires, such a link is a
+  connection with no subscription (§7). The rendezvous closes what it can at each heartbeat, and it
+  takes first a candidate that covers the most families still short. A family that no candidate
+  covers waits for the next heartbeat (`keep_coverage`, §4.1). A sampling-only link carries no
+  relation, no push and no offer, since the peer's interest towards the node is empty until a WANT
+  names a sample. The link costs the peer a connection and what it serves, within its serving limit.
+- **The links are chosen by custody computed from node ids.** `T.derived_interest` computes custody
+  from the id and the custody count that the rendezvous gives, the ENR's `cgc` (§4.1,
+  `keep_coverage`). The links are chosen before any sample and independently of it, for every family
+  alike. A node's custody counts, not what it holds as a source (§1.6).
+- **This floor is on links, not on a relation.** §1.4's floor counts in-pushers per colour. What it
   misses, a link that does not deliver or a family no link serves yet, goes to §4.10's second phase.
 
-**Routing neighbours** (option) `[D12]`. A sample that no link serves goes out as a routed request
-(§4.10), passed from node to node toward the column's custodians within a hop limit. Where the
-rendezvous keeps, for each node with duty `FORWARD`, `ROUTE_FLOOR` links to custodians of the
-families at structured distances from its own (FullDAS's topic routing: hypercube-style, columns `c
-+ 2^j mod 128` for each column `c` it custodies; or Kademlia-style, a column in each XOR bucket `j`
-of `c`), each step goes to the link nearest the sample's family by that distance, computed from node
-ids. Without such neighbours the sampler's step goes to any link with duty `FORWARD` that does not
-serve the sample, and one step reaches the family when that link passes the request on to a link of
-its own that serves the index: it does so if its own duty is `FORWARD`, within its `FORWARD_LIMIT`
-for the asker, to such a link other than the asker that it has not parked for the group (§4.5,
-`route_want`). That is the trivial structure, which needs no routing neighbours; its one forwarding
-step is the request's default. With steps left (the request's `hops` above 1 when it arrives:
-`ROUTE_HOPS` above 1 at the sampler), a forwarder that has no such link may pass the request on
-toward the family in turn, to another forwarding link, under the same duty and limit (§4.5).
+**Routing neighbours are an option** `[D12]`. A sample that no link serves goes out as a routed
+request (§4.10). The request is passed from node to node toward the column's custodians, within a
+hop limit. With this option, the rendezvous keeps `ROUTE_FLOOR` links for each node with duty
+`FORWARD`, to custodians of the families at structured distances from the node's own. The distances
+are those of FullDAS's topic routing. Hypercube-style, the families are the columns
+`c + 2^j mod 128` for each column `c` the node custodies. Kademlia-style, they are a column in each
+XOR bucket `j` of `c`. Each step then goes to the link nearest the sample's family by that distance,
+computed from node ids. Without such neighbours, the sampler's step goes to any link with duty
+`FORWARD` that does not serve the sample. One step reaches the family when that link passes the
+request on to a link of its own that serves the index. That first link does so if its own duty is
+`FORWARD`, within its `FORWARD_LIMIT` for the asker, and to such a link other than the asker that it
+has not parked for the group (§4.5, `route_want`). This is the trivial structure, and it needs no
+routing neighbours. Its one forwarding step is the request's default. With steps left (the
+request's `hops` above 1 when it arrives: `ROUTE_HOPS` above 1 at the sampler), a forwarder that has
+no such link may pass the request on toward the family in turn, to another forwarding link, under
+the same duty and limit (§4.5).
 
 ### 1.4 Colours and the floor
 
-Each index of a group has a **colour**, `colour_of(g, i)`, one of `M[T]` `[D10]`. A chunk is pushed
-eagerly only on links whose push relation for its family holds its colour. With `M = 1` every link
-carries every index: this is `seacast-lite.md`'s mesh. With `M = N` each index has its own pusher set:
-these are variant C's independent meshes, on one neighbourhood. In between, each link carries a
-share of the indices and a node's pushers for a given index are a subset of its links, which is
-where path diversity comes from without multiplying topics.
+Each index of a group has a **colour**, `colour_of(g, i)`, which is one of `M[T]` colours `[D10]`.
+A chunk is pushed eagerly only on links whose push relation for its family holds its colour. With
+`M = 1`, every link carries every index, and this is `seacast-lite.md`'s mesh. With `M = N`, each
+index has its own set of pushers. These are variant C's independent meshes, on one neighbourhood.
+In between, each link carries a share of the indices, and a node's pushers for a given index are a
+subset of its links. That is where path diversity comes from, without multiplying topics.
 
 ```python
 def colour_of(g, i) -> int:
     return i % type_of_group(g).params.M             # [D10] a keyed permutation per group is a variant
 ```
 
-A node keeps, per family it has duty in and per colour, at least `F_LO` and at most `F_HI` peers in
-its in-relation: this is the **floor** per colour. Each colour keeps its floor by GRAFTs of its
-own (`maintain_relations`, §4.1), so no colour is chosen over another. The floor needs links to
-form on: a node also keeps, per family it has duty in, at least `F_LO` links to peers whose
-interest holds the family, and opens more where churn leaves it short (`keep_floor`, §4.1).
+For each family it has duty in and each colour, a node keeps at least `F_LO` and at most `F_HI`
+peers in its in-relation. This is the **floor** per colour. Each colour keeps its floor by GRAFTs of
+its own (`maintain_relations`, §4.1), so no colour is chosen over another. The floor needs links to
+form on. A node also keeps at least `F_LO` links to peers whose interest holds the family, for each
+family it has duty in, and it opens more where churn leaves it short (`keep_floor`, §4.1).
 
 ### 1.5 Holdings, offers, claims, completion and evidence
 
-A node says two different things about what it holds, and they are not interchangeable. A
-**holding** ("I hold these, verified") goes to whoever may push to us: it suppresses pushes, it
-acknowledges the chunk just received (the window, `seacast-lite.md` §7.1), and it counts the sender as a
-holder for rarest-first and cancel. An **offer** ("you may ask me for these") goes to a peer we
-chose not to push a chunk to, or to a peer outside the relation: it feeds that peer's offer table
-and nothing else. A pusher's holding is not an offer, since it may be pushing that very chunk; an
-offer is not a holding count, since what the pull discipline needs is who can serve. `seacast-lite.md`
-carries the two in IDONTWANT and IHAVE; here they are one message with a flag (§2) and two handlers
-(§4.3).
+A node says two different things about what it holds, and they are not interchangeable.
+- A **holding** says "I hold these, verified". It goes to whoever may push to us. It suppresses
+  pushes, it acknowledges the chunk just received (the window, `seacast-lite.md` §7.1), and it
+  counts the sender as a holder for rarest-first and cancel.
+- An **offer** says "you may ask me for these". It goes to a peer we chose not to push a chunk to, or
+  to a peer outside the relation. It feeds that peer's offer table and nothing else.
 
-A holding carries two **claims** besides its bitmap `[D3]`: `claim_all`, the sender holds or can
-produce every index (it has reached K and will decode: `seacast-lite.md`'s decode claim, made at K,
-before the decode, because a group whose chunks do not form a codeword fails at every node), and
-`complete`, the sender's interest in this group is satisfied, so nothing more need be pushed or
-announced to it. Both are unverified; the window and serving treat them as such, and a claim not
-followed by the chunks it implies counts against the claimant (R5).
+A pusher's holding is not an offer, since the pusher may be pushing that very chunk. An offer is not
+a holding count, since what the pull discipline needs is who can serve. `seacast-lite.md` carries the
+two in IDONTWANT and IHAVE. Here they are one message with a flag (§2) and two handlers (§4.3).
+
+A holding carries two **claims** besides its bitmap `[D3]`:
+- `claim_all` says that the sender holds or can produce every index (it has reached K and will
+  decode: `seacast-lite.md`'s decode claim). The decode claim is made at K, before the decode,
+  because a group whose chunks do not form a codeword fails at every node.
+- `complete` says that the sender's interest in this group is satisfied, so nothing more need be
+  pushed or announced to it.
+
+Both claims are unverified, and the window and serving treat them as such. A claim not followed by
+the chunks it implies counts against the claimant (R5).
 
 **Completion** is per interest. A node with interest `ALL` is complete at K distinct chunks. A
-custodian is complete at every index of its column. A row member is complete at K cells (it stops
-pulling and exposes what it has, EIP-8371), and it decodes only if its duty says so. A sampler is
-complete when its declared indices have arrived.
+custodian is complete at every index of its column. A row member is complete at K cells. At that
+point it stops pulling and exposes what it has (EIP-8371). It decodes only if its duty says so. A
+sampler is complete when its declared indices have arrived.
 
 **Evidence** is an object a node MAY publish about a group it found inconsistent at level 2, if the
-object type defines one `[D6]`; this document carries it and does not define it. No object type
-defines one in this version (§8).
+object type defines one `[D6]`. This document carries evidence and does not define it. No object
+type defines one in this version (§8).
 
 ### 1.6 Roles are derived, not declared
 
-A **source** is any node that holds chunks of a group before its peers do: the builder with the
-whole payload, or a node that built columns from its mempool at block arrival (I8, X8). The source
-rules of `seacast-lite.md` §5.1 (batch order, striping and the window) apply to what such a node pushes
-first; whether a node is a source is read from its holdings and its peers' holdings, not announced.
-A **forwarding node** is any node with duty `FORWARD`. A **reconstructor** is a node whose repair
-rule (§4.6) says it decodes a group or a block it does not need whole for itself.
+A **source** is any node that holds chunks of a group before its peers do. The builder with the
+whole payload is one, and so is a node that built columns from its mempool at block arrival (I8,
+X8). The source rules of `seacast-lite.md` §5.1 apply to what such a node pushes first: batch order,
+striping and the window. Whether a node is a source is read from its holdings and its peers'
+holdings, and it is not announced. A **forwarding node** is any node with duty `FORWARD`. A
+**reconstructor** is a node whose repair rule (§4.6) says it decodes a group or a block it does not
+need whole for itself.
 
 ## 2. Messages
 
-The messages are abstract; the bindings carry them on wires (§7, `seacast-bindings.md`). Every
-message names its object type or group, and a receiver ignores, without penalty, a JOIN for an
-object type it does not run, and a GRAFT, PRUNE, offer or WANT for one it has not joined on that
-link; a JOIN for a type the node runs is how a link joins it (§4.1). Chunks and holdings are
-taken on any link: a cell is in groups of two types, so an answer or an acknowledgement can name
-the group of either (a cell stored from its column and asked for in its row comes back naming its
-column); a chunk is verified against its group's header; and holdings of groups the node does not
-know are bounded (`seacast-lite.md` §8.2). A fetch outside the links (§7) has no JOIN: its WANT is
-answered without one.
+The messages are abstract, and the bindings carry them on wires (§7, `seacast-bindings.md`). Every
+message names its object type or group. A receiver ignores, without penalty, a JOIN for an object
+type it does not run. It also ignores, without penalty, a GRAFT, PRUNE, offer or WANT for a type it
+has not joined on that link. A JOIN for a type the node runs is how a link joins that type (§4.1).
+
+Chunks and holdings are taken on any link. A cell is in groups of two types, so an answer or an
+acknowledgement can name the group of either. For example, a cell stored from its column and asked
+for in its row comes back naming its column. A chunk is verified against its group's header.
+Holdings of groups the node does not know are bounded (`seacast-lite.md` §8.2). A fetch outside the
+links (§7) has no JOIN, and its WANT is answered without one.
 
 ```python
 class Join(Container):                   # per link and object type, sent by both ends   [D11]
@@ -420,30 +451,35 @@ class Evidence(Container):               # [D6]
     body: bytes
 ```
 
-- **One message, two kinds.** `offer = False` is a holding (`seacast-lite.md`'s IDONTWANT with a
-  bitmap, on the urgent lane); `offer = True` is an offer (`seacast-lite.md`'s IHAVE with a bitmap,
-  paced). §4.3 handles them differently and §1.5 says why.
-- **WANT is per recipient** (the RowDAS design's reading of `requests`): what the sender asks *this*
-  peer for, not what it lacks, and the peer sends it what it holds of that now and, for a standing
-  WANT (below), the rest when it arrives, within the group's lifetime (§4.10). The ask discipline of
-  `seacast-lite.md` §6.1 sends one index per peer at a time and carries over for pulls against offers; a
-  bitmap lets a client batch, and a sampler declares its indices in one. There is no third bitmap
-  for need `[D2]`: a peer with `DERIVED` or `ALL` interest needs no WANT to declare what both ends
-  can compute (its pulls on offers are asks, §4.3), and a declared interest is only ever told to the
-  peers it is asked of (I6). Two fields say how long a WANT stands and how far it goes `[D12]`:
-  `standing`, answered when the chunks arrive as well as from what is held (a sampler's WANT always
-  is, on a `DECLARED` link whether or not it says so); `hops`, the forwarding steps the request may
+- **One message comes in two kinds.** With `offer = False`, it is a holding: `seacast-lite.md`'s
+  IDONTWANT with a bitmap, on the urgent lane. With `offer = True`, it is an offer:
+  `seacast-lite.md`'s IHAVE with a bitmap, paced. §4.3 handles the two kinds differently, and §1.5
+  says why.
+- **WANT is per recipient**, as the RowDAS design reads `requests`. A WANT says what the sender asks
+  *this* peer for, not what the sender lacks. The peer sends it what it holds of that now and, for a
+  standing WANT (below), the rest when it arrives, within the group's lifetime (§4.10).
+
+  The ask discipline of `seacast-lite.md` §6.1 sends one index per peer at a time, and it carries
+  over for pulls against offers. A bitmap lets a client batch, and a sampler declares its indices in
+  one bitmap. There is no third bitmap for need `[D2]`: a peer with `DERIVED` or `ALL` interest needs
+  no WANT to declare what both ends can compute (its pulls on offers are asks, §4.3), and a declared
+  interest is only ever told to the peers it is asked of (I6).
+
+  Two fields say how long a WANT stands and how far it goes `[D12]`. A `standing` WANT is answered
+  when the chunks arrive, as well as from what is held. A sampler's WANT always is standing, on a
+  `DECLARED` link whether or not it says so. `hops` is the number of forwarding steps the request may
   still take: a receiver that does not hold the chunks passes it to one of its links with one step
-  fewer (§4.10). A pull against an offer, the probe and the repair sample (§4.6) set neither. A
-  third field, `probe`, marks the one ask that verifies a peer's claim (§4.6): the claimant answers
-  it whatever the asker's holdings say, once per asker and group. SEACAST's message encoding carries
-  `standing` and `probe` in one flags byte (`seacast-bindings.md` §1.2).
-- **A cell group's header travels in one of three forms**, which the object type's definition fixes
-  (`seacast-bindings.md` §1.6, and §7): from the block, in every cell message, or in a header
-  message of its own. On the libp2p stream binding, the second form carries the header once per
-  group and link, so cells can be verified before the block (P2). The payload's header is the
-  descriptor, which every chunk carries under design A and the bid under design B, a choice
-  `seacast-lite.md` §1 leaves open; the installed block confirms it, as in `seacast-lite.md`.
+  fewer (§4.10). A pull against an offer, the probe and the repair sample (§4.6) set neither field.
+  A third field, `probe`, marks the one ask that verifies a peer's claim (§4.6). The claimant
+  answers that ask whatever the asker's holdings say, once per asker and group. SEACAST's
+  message encoding carries `standing` and `probe` in one flags byte (`seacast-bindings.md` §1.2).
+- **A cell group's header travels in one of three forms**, and the object type's definition fixes
+  which (`seacast-bindings.md` §1.6, and §7). The three forms are these: from the block, in every
+  cell message, or in a header message of its own. On the libp2p stream binding, the second form
+  carries the header once per group and link, so cells can be verified before the block (P2). The
+  payload's header is the descriptor. Under design A every chunk carries it, and under design B the
+  bid carries it, a choice that `seacast-lite.md` §1 leaves open. The installed block confirms it, as
+  in `seacast-lite.md`.
 
 ## 3. State
 
@@ -516,88 +552,112 @@ rsample_final: Dict[GroupId, bool]                    # new: the last step's re-
 ```
 
 Lifetimes are `seacast-lite.md` §8.1's. Per-group state lives `GROUP_TTL` past the last chunk or the
-completion, or until its slot leaves the node's live window (`seacast-lite.md` §8.1) if that comes
-first, and leaves a tombstone until the window has passed the slot. The probe's tables
-(`probe_ok`, and `probe_served`, `probe_answers` and `probe_waiting` for every peer) go with the
-group's state, and a peer's entries in them also go with its connection (a bit of `probe_answers`
-whose answer is never written stays until then). A peer's claims go with its connection
-(`claims_close`, §4.6). Per-peer entries live `HAVE_TTL` and `PUSH_TTL` heartbeats or until the
-connection closes. What the node offered a peer (`offered_to`) lives with the group's state or until
-the connection closes, and the serving budget's count (`served_hb`) starts again at each heartbeat.
-Relations live until PRUNE or disconnection; a GRAFT of ours lives until it is
-answered, until a PRUNE of either end ends it or until the connection closes; an owed JOIN, GRAFT
-or PRUNE (§4.1) lives until the writer queues it or the connection closes; and a backoff lives
-until it runs out or the connection closes. A writer's place in the window's line (`waiters`,
-§4.11) is the node's state, not the connection's. The writer leaves the line when it takes room
-(`acquire_room`). It also leaves when it has nothing to send and when the connection closes:
-`leave_line` takes it out, and the first writer in line that can write then tries again if room is
-free (`wake_front`). `forwarded` starts again at each slot. An expired group is not taken up again.
-The receive and publish paths check it as `seacast-lite.md`'s do, `fill` checks it on every axis a
-chunk projects onto, and the paths that act on a projected group (`forward`, `push_rebuilt`, the
-repair sample's `ask_custodian`) skip an expired axis; `check_completion` finds no state to act on.
-A dropped group's later chunks are not stored, forwarded, offered or kept for heartbeat gossip on
-that axis (`fill`, `forward`, `push_rebuilt`), as `seacast-lite.md`'s `on_validated` returns for one.
-Offered, such a chunk would draw asks that the node does not answer, and an asker's promise could
-break against an honest node. The sampler's `sample`, `resample` and `ask_sample` check it (§4.10),
-so a draw or a retry after the expiry makes no park, interest or WANT again. Reading a missing entry
-allocates nothing; the admission checks of `seacast-lite.md` §8.2 and the limits of §6.3 come first. A
-group with no entry in `interest` reads as the node's own interest in it, from what it declared:
-every index under `ALL`, its derived interest under `DERIVED` (every index of a column it
-custodies, or of its own subnet's row, and none of another), the cells it drew to sample under
-`DECLARED`, whether or not it has asked a peer for them yet (§4.10), and, for a supernode, every
-row besides (§4.6, the second phase). A
-node may hold state for a group it has no interest in, when it holds chunks of it or a peer's
-interest names it (a reconstructor's non-custodied columns, R4); the number of such groups per slot
-is bounded (§6.3).
+completion, or until its slot leaves the node's live window (`seacast-lite.md` §8.1), whichever comes
+first. It then leaves a tombstone until the window has passed the slot. The probe's tables go with
+the group's state: `probe_ok`, and `probe_served`, `probe_answers` and `probe_waiting` for every peer.
+A peer's entries in them also go with its connection. A bit of `probe_answers` whose answer is never
+written stays until then. A peer's claims go with its connection (`claims_close`, §4.6).
 
-**Helpers not written out**, beyond `seacast-lite.md` §8.1's, are these: `type_of_group(g)` (the object
-type a group id names), `links(T)` (the peers with a JOIN for `T` both ways: theirs received, ours
-queued rather than owed, §4.1; none for a type the node does not run), `our_join(T)` (the JOIN
-the node sends for `T`: its interest, custody count, duty and `M`, §1.2), `joined_types()`,
-`joined_peers()` (the peers in `links(T)` for some `T` in `joined_types()`), `related(q)` (`q` holds a
-relation of ours: it is in `in_pushers(T, fam, c)` or `out_pushees(T, fam, c)` for some type, family and
-colour; stock's `q in mesh`),
-`runs_type(tid)` (the node runs the object type `tid` names), `node_id(p)`, `own_id()` (the node's
-own id),
-`in_pushers(T, fam, c)` and
-`out_pushees(T, fam, c)` (the peers whose relation holds that colour), `candidates(T, fam, c, d)`
-(joined peers with duty whose interest holds the family, by `link_cover`; not yet in the relation of
-colour `c` and direction `d`, with `BOTH` in neither; with no GRAFT of ours for it unanswered; and
-out of its backoff, with `BOTH` for both directions; §4.1),
-`families_with_duty(T)`, `wants_family(T, fam)`, `duty_for(g)`, `uplink_class()` (card 17),
-`send(p, msg, urgent)` (a message into the bounded per-peer queue of `seacast-lite.md` §7; the binding's
-job; true if the queue admitted it, as v0.5's `enqueue`; the asks of a `Want` sent through it are
-marked `want`, a local mark that goes on no wire, where those the pull discipline queues on an
-offer, `respond`, `retry_offer` and `ask_parked`'s, are not; the two kinds go in separate ask
-messages of an entry), `Ask(g, i)` (an ask's key, `seacast-lite.md`'s `WantIndex`), `chunk_id(f)`
-(`seacast-lite.md`'s `message_id`), `open_group(g, f)` (as `seacast-lite.md`'s, and records `T_of`,
-`interest`, `known_at`), `open_group_source(g, h)`, `group_of(block, h)` (the group a source
-publishes, by §1.1's table: for the payload the key of `seacast-lite.md` §1, for a column or a row its
-id), `interest_satisfied(g)` (§1.5), `deferred_offers(p, h)` (§4.3), `publish_evidence(g, body)`,
-`sampled_types()` (the object types the node samples), `families(T)` (every family of the type: the
-128 columns), `link_cover(q, T)` (§4.1: the families whose every index `q`'s interest holds, from
-its JOIN and node id, and whether `q` is of high custody, §1.3), `high_custody(q, T)` (§1.3: `q`'s
-custody count above the type's base custody count, or its interest `ALL`), `cover_candidates(T)`
-(§4.1: the rendezvous's nodes not yet linked, each with the same two from its node id and custody
-count, before any connection), `open_sampling_link(r, T)` (§4.1: connect and JOIN as
-`(DECLARED, NONE)`, through `send_join`), `floor_links(T, fam)` (§4.1: the peers the node is
-connected to with its JOIN for `T` sent, a link or one forming, whose interest holds `fam` by their
-node id and the custody count the rendezvous gives), `floor_candidates(T)` (§4.1: as
-`cover_candidates`, the rendezvous's nodes not yet linked, each with the families its custody
-holds), `open_link(r, T)` (§4.1: connect and JOIN with `our_join(T)`, through `send_join`),
-`route_next(T, fam, qs)` (§1.3, §4.10: of the links `qs`, those nearest `fam` by the routing
-neighbours' distance between their computed custody and `fam`; all of them where the rendezvous
-keeps no such rule), `block_of(g)` (the block a cell group belongs to; `g` itself for a type without
-blocks), `wire_size(p, entry)` (§4.11: the bytes the entry's chunk takes on the wire to `p`, the
-binding's: with a header where its write carries one), `cell_groups(root)` (the column and row
-groups of a block, from their ids alone), `admitted_group(p, g)` (§4.5: a group named in `p`'s
-WANT is within `p`'s own limit of unknown groups named in WANTs, `MAX_PENDING_GROUPS`; a group the
-node has opened, at its first valid chunk (`hdr`), always is; a place frees as §4.5 says),
-`release_wanted_groups()` (§4.5: frees each such place whose group has resolved or whose lifetime
-has passed, and for the latter drops the asker's standing requests, route marks and interest bits
-for the group, removing the entries it empties) and `offers_in(e)` (the offers a queue entry
-carries, each as a group and its
-bitmap, whichever path queued them).
+Per-peer entries live `HAVE_TTL` and `PUSH_TTL` heartbeats or until the connection closes. What the
+node offered a peer (`offered_to`) lives with the group's state or until the connection closes. The
+serving budget's count (`served_hb`) starts again at each heartbeat. Relations live until PRUNE or
+disconnection. A GRAFT of ours lives until it is answered, until a PRUNE of either end ends it, or
+until the connection closes. An owed JOIN, GRAFT or PRUNE (§4.1) lives until the writer queues it or
+the connection closes. A backoff lives until it runs out or the connection closes.
+
+A writer's place in the window's line (`waiters`, §4.11) is the node's state, not the connection's.
+The writer leaves the line when it takes room (`acquire_room`). It also leaves when it has nothing to
+send and when the connection closes. In both cases `leave_line` takes it out, and the first writer in
+line that can write then tries again if room is free (`wake_front`). `forwarded` starts again at
+each slot.
+
+An expired group is not taken up again. The receive and publish paths check for expiry as
+`seacast-lite.md`'s do. `fill` checks it on every axis a chunk projects onto. The paths that act on a
+projected group skip an expired axis: `forward`, `push_rebuilt` and the repair sample's
+`ask_custodian`. `check_completion` finds no state to act on. A dropped group's later chunks are not
+stored, forwarded, offered or kept for heartbeat gossip on that axis (`fill`, `forward`,
+`push_rebuilt`), as `seacast-lite.md`'s `on_validated` returns for one. If such a chunk were offered,
+it would draw asks that the node does not answer, and an asker's promise could break against an
+honest node. The sampler's `sample`, `resample` and `ask_sample` check expiry too (§4.10). So a draw
+or a retry after the expiry makes no park, interest or WANT again.
+
+Reading a missing entry allocates nothing. The admission checks of `seacast-lite.md` §8.2 and the
+limits of §6.3 come first. A group with no entry in `interest` reads as the node's own interest in
+it, from what the node declared:
+- under `ALL`, every index;
+- under `DERIVED`, its derived interest: every index of a column it custodies, or of its own subnet's
+  row, and none of another;
+- under `DECLARED`, the cells it drew to sample, whether or not it has asked a peer for them yet
+  (§4.10);
+- for a supernode, every row besides (§4.6, the second phase).
+
+A node may hold state for a group it has no interest in, when it holds chunks of the group or a
+peer's interest names the group. A reconstructor's non-custodied columns are an example (R4). The
+number of such groups per slot is bounded (§6.3).
+
+**Helpers not written out**, beyond `seacast-lite.md` §8.1's, are these:
+- `type_of_group(g)`: the object type a group id names;
+- `links(T)`: the peers with a JOIN for `T` both ways, theirs received and ours queued rather than
+  owed (§4.1); none for a type the node does not run;
+- `our_join(T)`: the JOIN the node sends for `T`, with its interest, custody count, duty and `M`
+  (§1.2);
+- `joined_types()`;
+- `joined_peers()`: the peers in `links(T)` for some `T` in `joined_types()`;
+- `related(q)`: `q` holds a relation of ours: it is in `in_pushers(T, fam, c)` or
+  `out_pushees(T, fam, c)` for some type, family and colour; stock's `q in mesh`;
+- `runs_type(tid)`: the node runs the object type `tid` names;
+- `node_id(p)`;
+- `own_id()`: the node's own id;
+- `in_pushers(T, fam, c)` and `out_pushees(T, fam, c)`: the peers whose relation holds that colour;
+- `candidates(T, fam, c, d)`: joined peers with duty whose interest holds the family, by
+  `link_cover`; not yet in the relation of colour `c` and direction `d`, with `BOTH` in neither; with
+  no GRAFT of ours for it unanswered; and out of its backoff, with `BOTH` for both directions (§4.1);
+- `families_with_duty(T)`, `wants_family(T, fam)` and `duty_for(g)`;
+- `uplink_class()` (card 17);
+- `send(p, msg, urgent)`: the binding puts a message into the bounded per-peer queue of
+  `seacast-lite.md` §7. `send` returns true if the queue admitted the message, as v0.5's `enqueue`
+  does. The asks of a `Want` sent through `send` are marked `want`, a local mark that goes on no wire.
+  The asks that the pull discipline queues on an offer, `respond`, `retry_offer` and `ask_parked`'s,
+  are not. The two kinds go in separate ask messages of an entry;
+- `Ask(g, i)`: an ask's key, `seacast-lite.md`'s `WantIndex`;
+- `chunk_id(f)`: `seacast-lite.md`'s `message_id`;
+- `open_group(g, f)`: as `seacast-lite.md`'s, and it records `T_of`, `interest` and `known_at`;
+- `open_group_source(g, h)`;
+- `group_of(block, h)`: the group a source publishes, by §1.1's table. For the payload it is the key
+  of `seacast-lite.md` §1, and for a column or a row its id;
+- `interest_satisfied(g)` (§1.5);
+- `deferred_offers(p, h)` (§4.3);
+- `publish_evidence(g, body)`;
+- `sampled_types()`: the object types the node samples;
+- `families(T)`: every family of the type, the 128 columns;
+- `link_cover(q, T)` (§4.1): the families whose every index `q`'s interest holds, from its JOIN and
+  node id, and whether `q` is of high custody (§1.3);
+- `high_custody(q, T)` (§1.3): `q`'s custody count is above the type's base custody count, or its
+  interest is `ALL`;
+- `cover_candidates(T)` (§4.1): the rendezvous's nodes not yet linked, each with the same two from
+  its node id and custody count, before any connection;
+- `open_sampling_link(r, T)` (§4.1): connect and JOIN as `(DECLARED, NONE)`, through `send_join`;
+- `floor_links(T, fam)` (§4.1): the peers the node is connected to with its JOIN for `T` sent, a link
+  or one forming, whose interest holds `fam` by their node id and the custody count the rendezvous
+  gives;
+- `floor_candidates(T)` (§4.1): as `cover_candidates`, the rendezvous's nodes not yet linked, each
+  with the families its custody holds;
+- `open_link(r, T)` (§4.1): connect and JOIN with `our_join(T)`, through `send_join`;
+- `route_next(T, fam, qs)` (§1.3, §4.10): of the links `qs`, those nearest `fam` by the routing
+  neighbours' distance between their computed custody and `fam`; all of them where the rendezvous
+  keeps no such rule;
+- `block_of(g)`: the block a cell group belongs to, or `g` itself for a type without blocks;
+- `wire_size(p, entry)` (§4.11): the bytes the entry's chunk takes on the wire to `p`, which is the
+  binding's figure, with a header where its write carries one;
+- `cell_groups(root)`: the column and row groups of a block, from their ids alone;
+- `admitted_group(p, g)` (§4.5): a group named in `p`'s WANT is within `p`'s own limit of unknown
+  groups named in WANTs, `MAX_PENDING_GROUPS`. A group the node has opened, at its first valid chunk
+  (`hdr`), always is. A place frees as §4.5 says;
+- `release_wanted_groups()` (§4.5): it frees each such place whose group has resolved or whose
+  lifetime has passed. For a place of the latter kind, it also drops the asker's standing
+  requests, route marks and interest bits for the group, and removes the entries it empties;
+- `offers_in(e)`: the offers a queue entry carries, each as a group and its bitmap, whichever path
+  queued them.
 
 ## 4. Events
 
@@ -624,7 +684,7 @@ def on_frame(p, frame):
 
 ### 4.1 Joining, and keeping the relations
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.1.*
+*The reasons and the history behind this section are in §4.1 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def on_join(p, j: Join):
@@ -810,26 +870,26 @@ def keep_floor(T):                                     # at the heartbeat: the l
 ```
 
 Scoring GRAFT floods is the client's, as in gossipsub, and so is the backoff after a PRUNE on
-gossipsub's wires (§7); what this document fixes is that a relation exists only after both ends
+gossipsub's wires (§7). What this document fixes is that a relation exists only after both ends
 agreed it, and how each end learns that. A PRUNE names its direction from its sender's side, as a
-GRAFT does, so `on_graft` refuses an offer to push with `IN` and a request to be pushed with `OUT`.
+GRAFT does. So `on_graft` refuses an offer to push with `IN` and a request to be pushed with `OUT`.
 
 **A GRAFT is answered.** A node that accepts a GRAFT says so with its own GRAFT for the same
-relation, from its side: an offer to push it is answered "push me", a request to be pushed "I will
-push you". A node that refuses it answers with a PRUNE, as before. One GRAFT goes unanswered: one
-for a pair of family and colour new to a link that is at its limit of relations (`MAX_RELATIONS`,
-below).
+relation, from its side: an offer to push it is answered "push me", and a request to be pushed is
+answered "I will push you". A node that refuses it answers with a PRUNE, as before. One GRAFT goes
+unanswered: a GRAFT for a pair of family and colour new to a link that is at its limit of relations
+(`MAX_RELATIONS`, below).
 - **Each end's relation.** The answering end is in the relation from its yes. The GRAFT's sender
   keeps its GRAFT unanswered (`grafted_out`, `grafted_in`) and is in the relation from the yes it
   receives: only then does it push, count the pusher, or send it holdings. A GRAFT of the other end
-  that crosses its own on the wire is that yes, so two ends that graft each other at once agree
-  without a third message. A yes that comes when the relation is no longer wanted is refused, as a
-  GRAFT would be. An unanswered GRAFT counts for nothing: its peer is not grafted again meanwhile,
-  and the next heartbeat grafts another candidate while the floor is short.
-- **A PRUNE ends the relation at both ends**: at its sender's at once, at the receiver's when it
-  arrives, and with it any GRAFT of the receiver's for that relation still unanswered. A GRAFT that
-  reaches a node with nothing of its relation is a new one and is answered; one that reaches a node
-  holding the relation is answered yes again (below).
+  that crosses its own on the wire is that yes. So two ends that graft each other at once agree
+  without a third message. A yes that comes when the relation is no longer
+  wanted is refused, as a GRAFT would be. An unanswered GRAFT counts for nothing: its peer is not
+  grafted again meanwhile, and the next heartbeat grafts another candidate while the floor is short.
+- **A PRUNE ends the relation at both ends.** It ends the relation at its sender's end at once, and
+  at the receiver's end when it arrives. On arrival it also ends any GRAFT of the receiver's for that
+  relation still unanswered. A GRAFT that reaches a node with nothing of its relation is a new one
+  and is answered; one that reaches a node holding the relation is answered yes again (below).
 - **Order.** The answer rests on a link's GRAFTs and PRUNEs arriving in the order they were sent.
   The queue keeps control in its order (§4.12). One that a full queue refuses is owed, every later
   one waits behind it, and the writer queues them in that order once there is room
@@ -856,14 +916,14 @@ before, unless that GRAFT is the yes to its own GRAFT or is itself a yes.
 colour; gossipsub's mesh is such a type, with `M = 1`, `F_LO = Dlo`, `F_HI = Dhi` and `D_OUT = D`
 (§6.1). Its GRAFTs and PRUNEs have direction `BOTH`. A GRAFT is decided as one at the receiver, by
 its cap `F_HI`, its own part in the family and its duty, and answered with one GRAFT or one PRUNE; a
-PRUNE ends both directions. A GRAFT for a relation the receiver holds in either direction makes it
-whole there and is answered yes again (above). The node keeps the relation as gossipsub's heartbeat
-keeps its mesh: below `F_LO` it grafts up to `D_OUT`, and at `F_HI` it prunes down to `D_OUT`,
-choosing at random. A relation it holds in one direction only, by lost state or a peer's error, it
-grafts again at any count, unless its own GRAFT for it is unanswered: the other end makes it whole
-and answers yes, or refuses it, and the ends agree either way. Without this, a relation held one way
-stays so wherever no count calls for a GRAFT or a PRUNE: an end grafts only a peer outside the
-relation, below its floor, and prunes only at its cap.
+PRUNE ends both directions. A GRAFT for a relation the receiver holds in either direction
+makes it whole there and is answered yes again (above). The node keeps the relation as
+gossipsub's heartbeat keeps its mesh: below `F_LO` it grafts up to `D_OUT`, and at `F_HI` it prunes
+down to `D_OUT`, choosing at random. A relation that it holds in one direction only, by lost state or
+a peer's error, it grafts again at any count, unless its own GRAFT for it is unanswered: the other
+end makes it whole and answers yes, or refuses it, and the ends agree either way. Without this, a
+relation held one way stays so wherever no count calls for a GRAFT or a PRUNE: an end grafts only a
+peer outside the relation, below its floor, and prunes only at its cap.
 - **One-way relations** are kept as before. A node keeps its in-relation between `F_LO` and `F_HI`
   and its out-relation at `D_OUT`.
 
@@ -876,8 +936,7 @@ names, from the receiver's side: the peer, type, family, colour and direction. U
 runs out, `candidates` passes that peer over for that relation. A GRAFT the peer sends meanwhile is
 decided as any other. `PRUNE_BACKOFF` is stated by its bounds (§6.3). A PRUNE for a pair new to a
 link at its limit of relations starts no backoff (below). A backoff that has run out is dropped, at
-the latest when the peer's next PRUNE is handled (`on_prune`), and a `PRUNE_BACKOFF` of zero keeps
-none.
+the latest when the peer's next PRUNE is handled (`on_prune`). A `PRUNE_BACKOFF` of zero keeps none.
 - **Its bounds.** The backoff lasts at least a round trip, so that a peer that refused is not asked
   again before its refusal could change. It lasts at most as long as a node may stay below its
   floor once its candidates have refused: a deficit lasts until a GRAFT after the backoff is
@@ -885,42 +944,45 @@ none.
 - **Agreement is not touched.** The backoff only holds back when a node grafts, never how a GRAFT
   or PRUNE is handled. On gossipsub's wires the backoff is gossipsub's (§7).
 
-**A JOIN is owed too.** A node sends its JOIN for an object type once per link, through `send_join`:
-when it opens the link, a sampling link's included (`open_sampling_link`), or in answer to the
-peer's (`on_join`).
+**A JOIN is owed too.** A node sends its JOIN for an object type once per link, through `send_join`.
+It sends it when it opens the link, a sampling link's included (`open_sampling_link`), or in answer
+to the peer's (`on_join`).
 - **Owed as a GRAFT is.** A JOIN that a full queue refuses is owed, every later JOIN, GRAFT and
   PRUNE of the connection waits behind it, and the writer queues it on the urgent lane, where a
   JOIN goes, once there is room. `join_sent` records it at once, sent or owed, so the node never
   sends two.
 - **No link before it.** The node counts the peer as a link for the type (`links`) only once its
-  own JOIN is queued, so its JOIN reaches the peer before any GRAFT, holding, offer or WANT of the
+  own JOIN is queued. So its JOIN reaches the peer before any GRAFT, holding, offer or WANT of the
   type.
 - **On gossipsub's wires** a JOIN is a subscription (§7): both ends send theirs when the
   connection opens, and one made later goes to every peer, so none is an answer. A sampler's
   `(DECLARED, NONE)` writes nothing there, so it is never owed (`seacast-bindings.md` §6).
 
 **A JOIN for a type the node does not run, and a GRAFT or PRUNE for a type not joined, leave no
-state,** as §2 says. A JOIN for an object type the node does not run is ignored
-(`runs_type`): the node stores nothing and sends no JOIN back. A GRAFT or a PRUNE for a type the
-link has not joined (`joined`: the link is one of `links(T)`, the peer's JOIN received and the
-node's own queued, not owed) is ignored too: no relation, no pending GRAFT, no backoff and no
-answer; so is a WANT (§4.5). None of them is penalised. Without the check, a peer could make the
-node hold JOINs for types it does not run, and relations and backoffs for types it never joined with
-that peer.
+state,** as §2 says. A JOIN for an object type the node does not run is ignored (`runs_type`): the
+node stores nothing and sends no JOIN back. A GRAFT or a PRUNE for a type the link has not joined is
+ignored too: it leaves no relation, no pending GRAFT, no backoff and no answer. A link has joined a
+type (`joined`) when it is one of `links(T)`, with the peer's JOIN received and the node's own
+queued, not owed. A WANT for a type the link has not joined is ignored too (§4.5). None of them is
+penalised. Without the check, a peer could make the node hold JOINs for types it does not run, and
+relations and backoffs for types it never joined with that peer.
 
-**A link has at most `MAX_RELATIONS` pairs of family and colour of a type** (§6.3), counting every
-state a pair can be in at the node: a relation either way, a GRAFT of its own not yet answered, a
-backoff not yet run out, and a GRAFT or PRUNE of its own still owed to the peer (`relation_room`).
-Once the link is at the limit, a GRAFT for a pair new to it is ignored, with no answer, so that
-refusals for new pairs cannot pile up among the owed messages; a PRUNE for a new pair sets no
-backoff; and the node's own upkeep grafts none: it passes over a candidate whose link has no room
-(`maintain_relations`, `graft`). None is penalised. A pair the link already has is handled as
-before. The bound is at least the families of the node's own interest times `M`, so it never
-refuses what an honest peer asks, since an honest peer grafts only a family the other end's
-interest holds.
+**A link has at most `MAX_RELATIONS` pairs of family and colour of a type** (§6.3). The count takes
+in every state a pair can be in at the node (`relation_room`): a relation either way, a GRAFT of its
+own not yet answered, a backoff not yet run out, and a GRAFT or PRUNE of its own still owed to the
+peer.
+- Once the link is at the limit, a GRAFT for a pair new to it is ignored, with no answer, so that
+  refusals for new pairs cannot pile up among the owed messages.
+- Once the link is at the limit, a PRUNE for a new pair sets no backoff.
+- Once the link is at the limit, the node's own upkeep grafts no new pair: it passes over a
+  candidate whose link has no room (`maintain_relations`, `graft`).
+
+None of them is penalised. A pair the link already has is handled as before. The bound is at least the
+families of the node's own interest times `M`, so it never refuses what an honest peer asks, since
+an honest peer grafts only a family the other end's interest holds.
 
 **Open: the answers owed for one pair.** A GRAFT repeated for a pair the link already has is
-answered each time, and while the writer is blocked each answer is owed, so one pair can account
+answered each time, and while the writer is blocked each answer is owed. So one pair can account
 for many owed messages. Merging an owed answer with a later one for the same pair, keeping the
 exchange's order, is left to a later version.
 
@@ -929,28 +991,28 @@ exchange's order, is left to a later version.
   family, received or rebuilt, of the relation's colour, minus what the peer holds, was pushed or
   does not want (`announce`). This announcement omits the decode claim and anything of an expired
   or dropped group.
-- **When.** It runs where a relation in which the node pushes comes into being at its end: at a
-  GRAFT it accepts, and at the yes to its own (`on_graft` either way), a round trip after
-  `seacast-lite.md`, which runs it at the node's own GRAFT at once. On gossipsub's wires it runs there
-  too, as in `seacast-lite.md`. A GRAFT that adds nothing runs nothing. Relations end with the
-  connection, so a reconnection is announced again once it is grafted again.
+- **When.** `join_push` runs where a relation in which the node pushes comes into being at its end:
+  at a GRAFT the node accepts, and at the yes to its own GRAFT (`on_graft` either way), a round trip
+  after `seacast-lite.md`, which runs it at the node's own GRAFT at once. On gossipsub's wires it
+  runs there too, as in `seacast-lite.md`. A GRAFT that adds nothing runs nothing. Relations end with
+  the connection, so a reconnection is announced again once it is grafted again.
 
 **`keep_coverage` reads custody, never a sample:** it runs before the node knows what it will
 sample, and whatever it samples. A node of high custody counts for at most `COVER_HIGH` families. A
-sampling-only link that has served nothing for a while is not pruned for that; how long the floor's
-links are kept, and whether they rotate, is the rendezvous's (§8).
+sampling-only link that has served nothing for a while is not pruned for that. How long the floor's
+links are kept, and whether they rotate, is the rendezvous's to decide (§8).
 
 **The floor's links.** `keep_floor` keeps, for each family a node has duty in, at least `F_LO` links
-to peers whose interest holds the family: the links that §1.4's floor per colour forms on. A link
-counts from its opening, joined or not, so that a node opens no second link while the first one's
-JOINs cross. The links it opens are drawn at random from the rendezvous's nodes whose custody holds
-the family, each with the node's own JOIN, and `maintain_relations` grafts on them.
-- How long its links are kept, and whether they rotate, is the rendezvous's, as for the coverage
-  floor.
+to peers whose interest holds the family. These are the links that §1.4's floor per colour forms
+on. A link counts from its opening, joined or not, so that a node opens no second link while the
+first one's JOINs cross. The links it opens are drawn at random from the rendezvous's nodes whose
+custody holds the family, each with the node's own JOIN, and `maintain_relations` grafts on them.
+- How long its links are kept, and whether they rotate, is the rendezvous's to decide, as for the
+  coverage floor.
 
 ### 4.2 A chunk arrives
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.2.*
+*The reasons and the history behind this section are in §4.2 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def on_chunk(p, f):
@@ -1020,31 +1082,33 @@ def holding_of(g, bits) -> Have:                       # §1.5: the two claims a
     return Have(group=g, bits=bits, offer=False, claim_all=whole, complete=done)
 ```
 
-`have_bits(g)` is v0.4's (§4.2 there): what we hold, or for a group we publish what is known to
-have arrived (§4.7). `merge_waiting(p, h)` is the binding's, used only where the node merges
-(`MERGE_HOLDINGS`, §6.3, permitted): if a holding of `h.group` to `p` is still in our queue, it now
-names its own bits and `h`'s, with `h`'s claims, and the call returns True.
+`have_bits(g)` is v0.4's (§4.2 there). It is what we hold or, for a group we publish, what is known
+to have arrived (§4.7). `merge_waiting(p, h)` is the binding's, and it is used only where the node
+merges (`MERGE_HOLDINGS`, §6.3, permitted). If a holding of `h.group` to `p` is still in our queue,
+`merge_waiting` makes that holding name its own bits and `h`'s, with `h`'s claims, and returns True.
 
 **A second copy of a received index goes no further,** axis by axis. A copy under an id the node has
-seen is acknowledged if that id was stored (`on_chunk`). One under an id it has not seen goes
-through level 1; where it passes, on an axis whose index the node has already received it is
-acknowledged there (`fill`, which also answers a waiting probe) and not forwarded there, as
-`seacast-lite.md` §4.2 does with "a second copy of an index under another id". `on_validated` forwards
-only on the live axes, with duty `FORWARD`, whose index it had not received before the copy, and the
-copy is kept for heartbeat gossip only if it is forwarded on some axis. An index held only as
-rebuilt, or one the node published, is not received, so a copy of it is forwarded. A network arrival
-sets every live axis received at once, but for an axis that already held the index as rebuilt: there
-`fill` acknowledges the copy and leaves the axis as it was, and `on_validated` still forwards on it.
+seen is acknowledged if that id was stored (`on_chunk`). A copy under an id the node has not seen
+goes through level 1. Where it passes, on an axis whose index the node has already received, the
+copy is acknowledged there (`fill`, which also answers a waiting probe) and not forwarded there, as
+`seacast-lite.md` §4.2 does with "a second copy of an index under another id".
+`on_validated` forwards only on the live axes, with duty `FORWARD`, whose index it had not received
+before the copy. The copy is kept for heartbeat gossip only if it is forwarded on some axis. An index
+held only as rebuilt, or one the node published, is not received, so a copy of it is forwarded. A
+network arrival sets every live axis received at once, except an axis that already held the index
+as rebuilt. There `fill` acknowledges the copy and leaves the axis as it was, and `on_validated`
+still forwards on it.
 Any other axis left without the index beside one that has it received is one expired or dropped at
 that arrival, which `on_validated` does not act on.
 
-The gate is the object type's. For the payload, it is the installed block (its descriptor comes
-from the bid; `validate_chunk` returns DEFER before it); for cells, it is a validated header, which
-may precede the block. A deferred chunk is held in the bounded per-peer store of `seacast-lite.md` §4.2
-and §8.2 and resumes when the gate opens. `authenticable(g)` is the gate of `g`'s type: nothing of
-`g` is asked for before it opens, and what was offered meanwhile is asked for when it does. For the
-payload, that is at v0.5's `on_block_installed` (its §3, §4.4); for cells, it is when the binding
-first validates a block's header:
+The gate is the object type's. For the payload, it is the installed block. The payload's descriptor
+comes from the bid, and `validate_chunk` returns DEFER until the block is installed. For cells, the
+gate is a validated header, which may precede the block. A deferred chunk is held in the bounded
+per-peer store of `seacast-lite.md` §4.2 and §8.2, and it resumes when the gate opens.
+`authenticable(g)` is the gate of `g`'s type: nothing of `g` is asked for before it opens, and what
+was offered meanwhile is asked for when it does. For the payload, the gate opens at v0.5's
+`on_block_installed` (its §3, §4.4). For cells, it opens when the binding first validates a block's
+header:
 
 ```python
 def defer(p, f):                                      # seacast-lite.md §4.2's, at the gate of f's type: the block for
@@ -1090,19 +1154,19 @@ def on_header_validated(root):                       # (P2) a block's cell heade
 
 **A copy that waits ties its sender,** as in `seacast-lite.md` §4.2 and §6.1.
 - **The tie.** A deferred copy, kept or refused, ties its sender to the root it names, for its group
-  and index (`tie`); so does another copy of one that waits (`on_chunk`, as in `seacast-lite.md`). The
-  sender is not asked for that index while it waits: not by `on_offer`, nor by `seacast-lite.md`'s
-  `retry_offer`, `last_resort` or `ask_parked`, which this document takes as they are, nor by
-  `filter_entry` (§4.6).
+  and index (`tie`). So does another copy of one that waits (`on_chunk`, as in `seacast-lite.md`).
+  The sender is not asked for that index while it waits: not by `on_offer`, nor by
+  `seacast-lite.md`'s `retry_offer`, `last_resort` or `ask_parked`, which this document takes as they
+  are, nor by `filter_entry` (§4.6).
 - **The release.** The gate's opening releases the ties: each sender's park for the group lifts,
   the count of the last resort (`seacast-lite.md` §6.1) for its indices clears, and each index is its
-  offer again; an index the group does not have, once its count is known, is dropped instead. A
+  offer again. An index the group does not have, once its count is known, is dropped instead. A
   cell's copy can tie a sender whose link has not joined the group's type (a cell answered in its
   row while naming its column, §2): its park lifts and its count clears, but its indices are not
-  offers, since a WANT for that type would be ignored on that link. A
-  sender with nothing left tied under the root loses the slot its ties recorded (`tie_slot`). For
-  the payload this is at the block's installation (`on_block_installed`); for cells it is at the
-  header (`on_header_validated`, above).
+  offers, since a WANT for that type would be ignored on that link. A sender with
+  nothing left tied under the root loses the slot its ties recorded (`tie_slot`). For the payload,
+  this is at the block's installation (`on_block_installed`). For cells, it is at the header
+  (`on_header_validated`, above).
 - **What waits is bounded** as in `seacast-lite.md` §4.2 and §8.1, since v0.10, for both object types.
   A copy of a group beyond its sender's limit of unknown groups is ignored, neither kept nor tied
   (`defer`). When a group opens, at its first valid chunk, what named an index beyond its count
@@ -1114,9 +1178,9 @@ def on_header_validated(root):                       # (P2) a block's cell heade
   every arrival, over every promise, offer, try and ask the node holds. That keeps it short, and the
   result is the same either way. An implementation is expected to index these tables by group and
   index, so that an arrival costs a lookup, not a pass over everything the node tracks.
-- **Ordering.** `defer` here waits for the gate of the chunk's own type; `seacast-lite.md`'s waited
-  for the block alone. Cells leave the store and their ties at the header, so a binding validates
-  a block's cell header no later than it installs the block.
+- **Ordering.** `defer` here waits for the gate of the chunk's own type. `seacast-lite.md`'s `defer`
+  waited for the block alone. Cells leave the store and their ties at the header, so a binding
+  validates a block's cell header no later than it installs the block.
 - **The second-ask rule.** A node makes no second ask of a peer for a chunk while an earlier one is
   outstanding, queued or promised (`outstanding`, `seacast-lite.md` §6.1): `on_offer` passes over such a
   peer.
@@ -1128,7 +1192,7 @@ def on_header_validated(root):                       # (P2) a block's cell heade
 
 ### 4.3 A holding or an offer arrives
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.3.*
+*The reasons and the history behind this section are in §4.3 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def on_holding(p, h: Have):                            # seacast-lite.md §4.3's on_have
@@ -1177,48 +1241,54 @@ def on_offer(p, h: Have):                              # seacast-lite.md §4.4's
 ```
 
 **A holding** (`on_holding`) plays the role of `seacast-lite.md` §4.3's HAVE. A holding of an expired
-group is ignored, and a malformed one is ignored and counts against its sender: one beyond a
+group is ignored. A malformed holding is ignored and counts against its sender: one beyond a
 holding's length, or naming an index at or beyond the group's count once the count is known
 (`seacast-lite.md` §8.2). A holding of a group beyond the peer's limit of unknown groups
 (`MAX_PENDING_GROUPS`, `seacast-lite.md` §8.2) is ignored, without penalty. Otherwise the node adds its
 bits to what it knows the peer holds (`peer_has`), whose lifetime each holding from the peer for the
-group refreshes (`HAVE_TTL`), and keeps the peer's two claims once set (§1.5): it holds or can
-produce every index (`claim_all`, card 10), and its interest in the group is satisfied, so nothing
-more need be pushed or offered to it (`complete`). A claim of the whole group can defer one of the
-node's own decode duties (`note_claim`, §4.6), if the link has joined the group's type: the probe
-that checks the claim is a WANT, which a link that has not joined the type ignores (§2). On a link
-that has not, the claim is kept as a plain holding: its bits and its `claim_all` go into `peer_has`,
-as any holding's do (so, once the link has joined the type, the peer may be asked for any index,
-`may_be_asked`), and the peer is no claimant (`claims`). The subnet's view of the row then counts
-its bits if it is in the suppression scope (`known_in_scope`), and the repair sample may draw it
-under the sample's own conditions (`ask_custodian`). The peer becomes a claimant only at a holding
-that claims the group whole and comes on a link that has joined the type. For each index the peer
-newly holds, the node counts the peer as a holder (card 9), frees the window's room taken by any
-copy it sent the peer at that index (card 14, §4.11), and, for a group it publishes, takes it as the
-chunk's acknowledgement (`origin_acked`, §4.7), which acts once per chunk and does nothing at
+group refreshes (`HAVE_TTL`). In that case the node also keeps the peer's two claims once set (§1.5):
+it holds or can produce every index (`claim_all`, card 10), and its interest in the group is
+satisfied, so nothing more need be pushed or offered to it (`complete`). A claim of the whole group
+can defer one of the node's own decode duties (`note_claim`, §4.6), if the link has joined the
+group's type: the probe that checks the claim is a WANT, which a link that has not joined the type
+ignores (§2). On a link that has not, the claim is kept as a plain holding: its bits and its
+`claim_all` go into `peer_has`, as any holding's do (so, once the link has joined the type, the peer
+may be asked for any index, `may_be_asked`), and the peer is no claimant (`claims`). The subnet's
+view of the row then counts its bits if it is in the suppression scope (`known_in_scope`), and the
+repair sample may draw it under the sample's own conditions (`ask_custodian`). The peer becomes a
+claimant only at a holding that claims the group whole and comes on a link that has joined the
+type. For each index the peer newly holds, the node counts the peer as a holder (card 9), and frees
+the window's room taken by any copy it sent the peer at that index (card 14, §4.11). For a group the
+node publishes, it also takes the peer's holding of each such index as the chunk's acknowledgement
+(`origin_acked`, §4.7). `origin_acked` acts once per chunk, and it does nothing at
 `SOURCE_OFFERS = PUBLISH`. An index the peer held already frees the window's room too: a copy can
 be written to a peer that holds it (a probe's answer whatever the peer holds, §4.6, and any copy
 without cancel, card 8), and its acknowledgement repeats the bit.
 
 **An offer** (`on_offer`) plays the role of `seacast-lite.md` §4.4's IHAVE over one group's bitmap. An
-offer of an expired group is ignored, and one beyond a holding's limits is ignored and counts
+offer of an expired group is ignored. An offer beyond a holding's limits is ignored and counts
 against its sender, as `seacast-lite.md` holds an IHAVE's bitmap (§8.2). An offer of a group beyond the
 peer's limit of unknown groups is ignored, without penalty, as its holdings are. Within the type's
 start delay after the group became known (`START_DELAY`, a secondary axis's `[D8]`), each index the
-peer offers, the node wants and does not hold is recorded as an offer, and asked once the delay has
-run, under the checks of `seacast-lite.md` §6.1's retry (`deferred_offers`). Otherwise each such index
-is recorded as an offer (card 5), whatever follows, and becomes a candidate unless stop-pull holds
-it back (card 6), the group's gate has not opened (`authenticable`, §4.2), the peer's copy of it
-waits for its gate (`seacast-lite.md` §4.2), the peer is parked for the group (then the last resort,
-`seacast-lite.md` §6.1, which acts once every untied announcer of the index is parked: it asks the
-parked announcers once more each, one at a time, each after a wait of `PROMISE` × 2ⁿ, where n is the
-number of parked announcers it has already queued such an ask to for the chunk), or an ask of it to
-the peer is open. The candidates are taken in random order. While the peer is over an IHAVE limit,
-each is held back (below); otherwise it is asked of the peer if `may_ask` allows (`seacast-lite.md`
-§6.1: one ask per index at a time).
+peer offers, the node wants and does not hold is recorded as an offer. Such an index is asked once
+the delay has run, under the checks of `seacast-lite.md` §6.1's retry (`deferred_offers`). Otherwise
+each such index is recorded as an offer (card 5), whatever follows. It becomes a candidate unless one
+of these holds:
+- stop-pull holds it back (card 6);
+- the group's gate has not opened (`authenticable`, §4.2);
+- the peer's copy of it waits for its gate (`seacast-lite.md` §4.2);
+- the peer is parked for the group. The last resort (`seacast-lite.md` §6.1) then acts once every
+  untied announcer of the index is parked: it asks the parked announcers once more each, one at a
+  time, each after a wait of `PROMISE` × 2ⁿ, where n is the number of parked announcers it has
+  already queued such an ask to for the chunk;
+- an ask of it to the peer is open.
+
+The candidates are taken in random order. While the peer is over an IHAVE limit, each is held back
+(below). Otherwise each is asked of the peer if `may_ask` allows (`seacast-lite.md` §6.1: one ask per
+index at a time).
 
 - **An offer from any link is an offer.** The announce relation decides who learns what a node
-  holds; `seacast-lite.md` §6.1's pull decides whom the node asks, when it moves on and whom it parks.
+  holds. `seacast-lite.md` §6.1's pull decides whom the node asks, when it moves on and whom it parks.
   Offers never touch `peer_has`, `holders`, cancel or the window, and holdings never feed the offer
   table except in one case: a claim of a whole group that defers a decode duty is taken as an offer
   of the index its probe asks for, from that claimant (`defer_on_claim`, §4.6).
@@ -1287,15 +1357,15 @@ def note_push(p, g, i):                                # seacast-lite.md §5.2's
         e.set(i2); e.ttl = PUSH_TTL
 ```
 
-**A forwarding node's rules are `seacast-lite.md` §5.2 and §5.3** with two changes: the candidates
-are the push relation for the chunk's colour instead of the mesh, filtered by the peer's interest;
-and the offer's width beyond the relation is a parameter: `ALL_JOINED` for columns and rows, `NONE`
-permitted for columns (`[D5]`, §8). With `M = 1`, interest `ALL` everywhere and
+**A forwarding node's rules are `seacast-lite.md` §5.2 and §5.3** with two changes. First, the
+candidates are the push relation for the chunk's colour instead of the mesh, filtered by the peer's
+interest. Second, the offer's width beyond the relation is a parameter: `ALL_JOINED` for columns and
+rows, `NONE` permitted for columns (`[D5]`, §8). With `M = 1`, interest `ALL` everywhere and
 `ANNOUNCE_EXTRA = SAMPLE`, the two functions are `seacast-lite.md`'s `forward` and `announce`.
 
 ### 4.5 An ask arrives, and serving
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.5.*
+*The reasons and the history behind this section are in §4.5 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def on_want(p, asks):                                  # seacast-lite.md §4.5's on_iwant, plus the serving limit (R6)
@@ -1429,7 +1499,7 @@ def drop_outside(g):                                   # §4.5: what came before
 **A node serves what it holds**, received or rebuilt, to anyone who asks, within the serving limit
 per peer and group `[R6]`, whatever the asker's duty. An ask MAY go to a peer that offered the index
 or whose derived interest includes it (a custodian can be asked without offering, PeerDAS's "knows
-exactly what a peer should be able to respond to"); an ask outside both is ignored (below), unless
+exactly what a peer should be able to respond to"). An ask outside both is ignored (below), unless
 it is a routed request and goes to a peer with duty `FORWARD`. A promise is made by an offer, and a
 broken one parks the peer for the group (`seacast-lite.md` §6.1). A `DECLARED` peer's WANT is also its
 interest: `want_p[p][g]` is set from it before the asks are answered, and what the peer does not
@@ -1458,15 +1528,16 @@ An ask for an index the asker itself claimed is penalised as before.
 
 **A WANT is held to two bounds** before it can leave any state, as `seacast-lite.md` §8.2 holds HAVEs
 and offers.
-- *Its index.* An index at or past the group's count, once the node knows it (`hdr`), is ignored;
-  before the count is known, an index at or past the most a group of the type has
-  (`TypeParams.MAX_INDICES`, `index_bound`) is. When the count becomes known, as the group opens,
-  the standing requests, their route marks and the `DECLARED` peers' interest bits kept before it
-  lose the indices past it (`drop_wants_beyond`, from `fill` and from `publish`).
+- *Its index.* An index at or past the group's count, once the node knows it (`hdr`), is ignored.
+  Before the count is known, an index at or past the most a group of the type has
+  (`TypeParams.MAX_INDICES`, `index_bound`) is ignored. When the count becomes known, as the group
+  opens, the standing requests, their route marks and the `DECLARED` peers' interest bits kept before
+  it lose the indices past it (`drop_wants_beyond`, from `fill` and from `publish`).
 - *Its group.* A group the node has not opened (at its first valid chunk, `hdr`) counts against
   the asker's limit of unknown groups named in WANTs (`admitted_group`), whatever else the node
-  keeps for it, another peer's standing request included: `MAX_PENDING_GROUPS` of them, counted
-  apart from the unknown groups of the asker's HAVEs and offers (`seacast-lite.md` §8.2). An ask takes a
+  keeps for it, another peer's standing request included. The limit is `MAX_PENDING_GROUPS` such
+  groups, counted apart from the unknown groups of the asker's HAVEs and offers (`seacast-lite.md`
+  §8.2). An ask takes a
   place only once it has passed the test of what the node serves. A group frees its place when it
   resolves, when the connection closes, or when its lifetime would have passed (`GROUP_TTL` after it
   was first named), and then the asker's standing requests and interest bits for it go too. The node frees
@@ -1481,13 +1552,14 @@ Neither is penalised, and neither keeps a standing request or a bit of a `DECLAR
 **A node answers one peer at most `SERVE_BUDGET` chunks a heartbeat** across groups (`served_hb`),
 as `[R6]`'s limit bounds one group. An answer counts in the heartbeat in which the node decides to
 give it, whether it is then written, queued or owed; a standing request's answer counts when its
-chunk arrives. Not counted: an answer to an ask on the node's own offer, and one to a claim's probe.
-The node records its offers to the peer as its writer writes them (`noted`, `offers_in`), whichever
-path queued them, an announcement or an offer owed through a full queue; without that exemption, a
-node that had spent its budget would offer chunks and then refuse them. Nor is an answer the node
-does not give counted: one the stock limit of three answers per id refuses. An id asked twice in one
-frame is answered once, and counted once, against the budget, the stock limit and `[R6]`'s. A plain
-ask of an index that the same frame also probes is handled as that probe, if the probe would pass as
+chunk arrives. An answer to an ask on the node's own offer is not counted, and neither is one to a
+claim's probe. The node records its offers to the peer as its writer writes them (`noted`,
+`offers_in`), whichever path queued them, an announcement or an offer owed through a full queue.
+Without that exemption, a node that had spent its budget would offer chunks and then refuse them.
+Nor is an answer the node does not give counted: one the stock limit of three answers per id
+refuses. An id asked twice in one frame is answered once, and counted once, against the budget, the
+stock limit and `[R6]`'s. A plain ask of an index that the same frame also probes is handled as that
+probe, if the probe would pass as
 one (§4.6's cap): the one answer, at the first of the two asks, is the probe's, with its exemptions,
 and the asks between them are handled in their order. A probe that would not pass leaves the plain
 ask as it is, its standing request included. A cell asked through both its types in one frame, a
@@ -1496,14 +1568,13 @@ that gives the answer is charged for it: the first of the two that is not refuse
 group's `SERVE_LIMIT` and, if it is a plain ask not on the node's offer, the budget. A probe read
 after a plain ask gave the answer takes the probe's exemption for that answer, unless the probe's
 group has reached `SERVE_LIMIT` by then (an ask between the two can take the last answer): the
-probe is then refused at the limit, as any probe there is (§4.6). The stock limit
-holds for the answers `on_want` gives; a standing request's answer and a kept probe's are given once
-each, as before. An ask over the
-budget is refused, and a standing request's answer dropped, without penalty; the node does not retry
-a dropped answer, and the asker's wait moves it on (§4.10). The budget starts again at each
-heartbeat. Its bound (§6.3) covers what honest peers ask through one peer in a heartbeat other than
-on the node's offers. Without it, where `SERVE_LIMIT` is unbounded, a peer could have a node answer
-every chunk it holds up to three times an id, every heartbeat.
+probe is then refused at the limit, as any probe there is (§4.6). The stock limit holds for the
+answers `on_want` gives; a standing request's answer and a kept probe's are given once each, as
+before. An ask over the budget is refused, and a standing request's answer dropped, without penalty;
+the node does not retry a dropped answer, and the asker's wait moves it on (§4.10). The budget
+starts again at each heartbeat. Its bound (§6.3) covers what honest peers ask through one peer in a
+heartbeat other than on the node's offers. Without it, where `SERVE_LIMIT` is unbounded, a peer
+could have a node answer every chunk it holds up to three times an id, every heartbeat.
 
 **A routed sample request** (a WANT with `hops` above zero, §4.10) MAY also go to a peer with duty
 `FORWARD` that neither offered the index nor custodies it `[D12]`. That peer answers it from what it
@@ -1513,9 +1584,9 @@ the index's family (`route_next`, §1.3's routing neighbours) with one step fewe
 request standing for the rest only if it passed it on, or if its own interest holds the index; so
 the routed standing requests outside its interest that a peer can add at a forwarder in a slot are
 bounded by `FORWARD_LIMIT`; those already standing stay, across the slot's reset, until they are
-answered or dropped with the asker's state for their group. A request
-is passed on, and counted against `FORWARD_LIMIT`, only once the next peer's queue admits it
-(`route_want` says whether it did). A routed request outside the forwarder's interest adds no bit to
+answered or dropped with the asker's state for their group. A request is passed on, and counted
+against `FORWARD_LIMIT`, only once the next peer's queue admits it (`route_want` says whether it
+did). A routed request outside the forwarder's interest adds no bit to
 a `DECLARED` asker's interest there, before the gate or after it. Each WANT it sends is its own and
 standing, and what comes back is answered on as any standing request, so the cell returns the way
 the request went, and each node on the way sees only the one before it. A forwarder that has no such
@@ -1527,7 +1598,7 @@ answers and passes on; a routed request to a peer without duty `FORWARD` is read
 
 ### 4.6 Completion, the claims, decoding and repair
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.6.*
+*The reasons and the history behind this section are in §4.6 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def check_completion(g):
@@ -1804,14 +1875,13 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
   verified or not; a verified claim ends a member's duty through the deferral instead. A claim that
   came on a link that has not joined the row type makes no claimant: it counts as a plain holding,
   until a holding from the peer that claims the row whole comes on a link that has joined the row
-  type (§4.3). The probe is an ask past completion, so
-  until it is settled it is exempt from stop-pull (card 6) and from the one-ask-per-index window;
-  and it counts against the claimant's serving limit like any answer: the draw of the claimant does
-  not look at the limit, so a member that has already pulled `SERVE_LIMIT`
-  chunks from the claimant it draws has its probe refused, and that claimant is judged as one that
-  does not answer: it is penalised, the probe having been written, unless its own push of the cell
-  comes in time. A client MAY prefer a claimant it has pulled less from, or keep one ask in
-  reserve.
+  type (§4.3). The probe is an ask past completion, so until it is settled it is exempt from
+  stop-pull (card 6) and from the one-ask-per-index window. The probe also counts against the
+  claimant's serving limit like any answer: the draw of the claimant does not look at the limit, so
+  a member that has already pulled `SERVE_LIMIT` chunks from the claimant it draws has its probe
+  refused, and that claimant is judged as one that does not answer: it is penalised, the probe
+  having been written, unless its own push of the cell comes in time. A client MAY prefer a
+  claimant it has pulled less from, or keep one ask in reserve.
 - **The probe is marked, and its cell drawn at random** (R5). Three rules keep the verdict on the
   claimant fair to an honest one and hard to meet for a dishonest one. Three more say when the
   probe's wait starts, and what a claimant still decoding and a claimant's departure do.
@@ -1831,10 +1901,11 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
     to a claimant whose copy of the index waits for its gate (`filter_entry`).
   - *The cell at random.* The probed index is drawn uniformly among those the member lacks.
   - *The probe's wait starts at its write*, as every promise does (`seacast-lite.md` §6.1). The probe's
-    promise starts when its WANT is first written (`filter_entry`) and lasts `DEFER_WINDOW`; once
-    that promise is gone, a write of it again while it waits starts v0.5's plain one, as any ask on
-    an offer does; the wait for the verdict lasts until the later of the end of that first promise
-    and the duty's own time, the time it was armed for when the claim deferred it (`duty_at`). A
+    promise starts when its WANT is first written (`filter_entry`) and lasts `DEFER_WINDOW`. Once
+    that promise is gone, a write of the probe again while the probe waits starts v0.5's plain
+    promise, as any ask on an offer does. The wait for the verdict lasts until the later of the end
+    of that first promise and the duty's own time, the time it was armed for when the claim deferred
+    it (`duty_at`). A
     probe that is not written gets no penalty, and no verdict unless the claimant's own copy of the
     probed cell comes first, which passes it as it passes any probe; without a verdict, the member's
     own repair is reconsidered (`reconsider`):
@@ -1854,15 +1925,16 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
     answer (`resolve`). The claimant keeps the first marked ask per asker and group of a claimed
     index it has not stored (`probe_waiting`), and answers it, with its exemption, when the cell is
     stored, received or rebuilt (`serve_waiting_probe`, from `fill` and `decode_group`). It answers
-    it once: while it is kept, neither the same marked ask repeated nor a standing WANT of the same
-    index from the same asker, sent before it or after it, is kept as a standing WANT as well, which
-    would send the cell twice and charge the serving limit twice, or spend the last slot without the
-    exemption, so that the claimant's own queue could cancel the answer as a duplicate once the
-    asker's holding names the cell. Nor, while it is kept, does the same asker's marked ask of
-    another index of the group take the exemption: it is a plain ask (`probe_of_claim`), so the kept
-    probe keeps it for when its cell is stored. It is answered then if the asker has not reached
-    `SERVE_LIMIT` in the group by then (`serve_waiting_probe`). A decode that fails stores nothing,
-    so its claimant is judged as one that does not answer.
+    the kept probe once: while the probe is kept, neither the same marked ask repeated nor a
+    standing WANT of the same index from the same asker, sent before it or after it, is kept as a
+    standing WANT as well, which would send the cell twice and charge the serving limit twice, or
+    spend the last slot without the exemption, so that the claimant's own queue could cancel the
+    answer as a duplicate once the asker's holding names the cell. Nor, while it is kept, does the
+    same asker's marked ask of another index of the group take the exemption: it is a plain ask
+    (`probe_of_claim`), so the kept probe keeps it for when its cell is stored. The kept probe is
+    answered then if the asker has not reached `SERVE_LIMIT` in the group by then
+    (`serve_waiting_probe`). A decode that fails stores nothing, so its claimant is judged as one
+    that does not answer.
   - *A claimant that leaves is not judged.* A peer's claims go with its connection (`claims_close`),
     so the probed claimant is drawn among connected ones. A probe of a claimant whose connection
     closes before the verdict gets none, neither a pass nor a penalty: its answer can no longer
@@ -1876,8 +1948,8 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
     second claimant is probed: one deferral per group, as before.
 - **The verdict, by what the node can see** (R5: re-arm "if the cells do not follow"; with sampling
   the repair, below, an option). A row member, a node that takes part in the row's family
-  (`wants_family`: the row of its own subnet), has a subnet's view of the row (`known_in_scope`),
-  and a verified claim ends its duty when the window has run, whoever made it, subject to the
+  (`wants_family`: the row of its own subnet), has a subnet's view of the row (`known_in_scope`). A
+  verified claim ends the member's duty when the window has run, whoever made it, subject to the
   member check (below). A node that keeps the row on no link, a supernode on the rows of the other
   subnets (interest declared on no link, §1.2) and on every row under custody alone, goes by the
   cells it holds: a claimant that answers the probe and sends nothing else costs it one window, not
@@ -1893,17 +1965,17 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
 - **Sampling the repair** (R5, option: `REPAIR_SAMPLE`, `SAMPLE_WAIT`). The member check asks
   whether the member's own share of the repair came; RowDAS's rule asks whether the cells followed,
   into every column. A member cannot see the other columns, but it can sample them, as a node
-  samples a block, and IncrementalDAS gives the test its shape ("LossyDAS: lossy, incremental, and
+  samples a block. IncrementalDAS gives the test its shape ("LossyDAS: lossy, incremental, and
   diagonal sampling for data availability", ethresear.ch 2024, https://ethresear.ch/t/18963): after
   a verified claim and a passed member check, the member asks cells of the row that it lacks, up to
   `S1`, each of a linked peer whose interest holds the cell, on a live column, and that is not a
   claimant (`ask_custodian`; `REPAIR_FLOOR` keeps the member a link to a custodian of each column it
   does not custody, which may be the claimant), and re-arms its duty for `SAMPLE_WAIT`. With at most
-  `L1` of them missing, the repair followed and the duty ends; otherwise it extends the sample
-  toward `S2` cells containing the first and re-arms once more, and with more than `L2` missing it
-  rebuilds. A step that finds fewer cells to ask than its target is judged by the same `L_k` on the
-  cells asked, and a sample that has found no cell to ask at all counts as followed: the duty ends
-  (`repair_verdict`). It extends the sample, never drawing a fresh one, as IncrementalDAS does. The
+  `L1` of them missing, the repair followed and the duty ends. Otherwise the member extends the
+  sample toward `S2` cells containing the first and re-arms once more, and with more than `L2`
+  missing it rebuilds. A step that finds fewer cells to ask than its target is judged by the same
+  `L_k` on the cells asked, and a sample that has found no cell to ask at all counts as followed:
+  the duty ends (`repair_verdict`). It extends the sample, never drawing a fresh one, as IncrementalDAS does. The
   cells a member lacks past K are the withheld columns', the ones only a repair brings, and the
   claimant cannot know which the sample picks.
   - *Re-asking a lost cell* (`REPAIR_REASK`) separates an unresponsive custodian from a missing
@@ -1945,10 +2017,10 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
   the identity and this is `seacast-lite.md`'s `push_rebuilt`. PeerDAS's reconstruction is the second
   phase without row subnets (below). A push, and an answer to a standing WANT or a kept probe, is
   noted under every group the chunk fills (`note_push`, §4.4; `unpush` clears it for a source's push
-  its queue refuses and for a push the writer skips by projection), so a chunk noted through one of
+  its queue refuses and for a push the writer skips by projection). So a chunk noted through one of
   its groups is not offered or repaired to that peer again through another, nor pushed to it by a
   source (`wants_from_me`). The note does not keep a forwarding node from pushing the chunk to that
-  peer (`choose_push` only ranks by it), and an answer from `on_want`, a probe's included, is not
+  peer (`choose_push` only ranks by it). An answer from `on_want`, a probe's included, is not
   noted.
 - **A rebuilt chunk names the block its sources name** (`seacast-lite.md` §4.6, v0.8). Otherwise,
   under two blocks of a slot, a rebuilt copy naming the other block would wait for good at a
@@ -1963,7 +2035,7 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
 - **Every member keeps a link to each column** (`REPAIR_FLOOR`, decided). A row is gathered from the
   columns and repaired into them, so a member needs, for every column, a link to a node that
   custodies it: to pull that column's cell of its row, and to push the cell it rebuilt. `REPAIR_TO`
-  names custodians among the node's links, and EIP-8371 reaches the other columns through
+  names custodians among the node's links. EIP-8371 reaches the other columns through
   gossipsub's fanout ("after reconstruction, a node SHOULD use the Gossipsub fanout mechanism to
   provide cells from the reconstructed blob to peers across column subnets it is not subscribed
   to"), which uses connected peers only. So the rendezvous keeps, for every node that may rebuild,
@@ -1995,16 +2067,16 @@ def push_rebuilt_as_source(g2, items):                 # [D4] REPAIR_BUDGET: a r
   still short in the node's holdings, so a false holding delays a rebuild by one window and no
   more. A member reads the same view over its custody columns.
 - **A rebuilder pushes as a source** (`REPAIR_BUDGET`, an option, off). A rebuilder holds the
-  rebuilt chunks before its peers do, so it is their source (§1.6), and the option has it push each
-  one to `R_NODE` of the peers lacking it and offer it to the rest, as a source does, instead of
-  pushing it to every peer short of it. It stays an option.
+  rebuilt chunks before its peers do, so it is their source (§1.6). The option has the rebuilder
+  push each one to `R_NODE` of the peers lacking it and offer it to the rest, as a source does,
+  instead of pushing it to every peer short of it. It stays an option.
 - **Whom rebuilt cells go to** (`REPAIR_TO`, options). The push stays. Three forms are options:
   offering the cells to the nodes that keep every row instead of pushing them; offering every
   rebuilt cell, as a row's are; and leaving the keepers out.
 
 ### 4.7 The source
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.7.*
+*The reasons and the history behind this section are in §4.7 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def publish(block, d, shards):                         # the payload's builder; seacast-lite.md §5.1 over the relation
@@ -2117,11 +2189,11 @@ it.
   and when they complete. A source whose offers draw asks it cannot answer in time is parked by its
   askers for the group, a cost it bears itself. At `PUBLISH` the source offers each chunk at
   publish, by the rule it would use at the acknowledgement, to its pool as it stands then, and its
-  holding grows at each chunk's first write (`origin_written`), as before v0.9; an acknowledgement
-  then does nothing (`origin_acked`), not even for a chunk a peer rebuilt before the source wrote
-  it. A source that wants P4's cover toward its pool offers at the acknowledgement (`seacast-rationale.md` §4.7). A client
-  MAY key the choice on its uplink, as striping is (`STRIPE_UPLINK`); this document does not
-  (`seacast-rationale.md` §4.7).
+  holding grows at each chunk's first write (`origin_written`), as before v0.9. At `PUBLISH` an
+  acknowledgement does nothing (`origin_acked`), not even for a chunk a peer rebuilt before the
+  source wrote it. A source that wants P4's cover toward its pool offers at the acknowledgement
+  (`seacast-rationale.md` §4.7). A client MAY key the choice on its uplink, as striping is
+  (`STRIPE_UPLINK`); this document does not (`seacast-rationale.md` §4.7).
 - **A chunk that no peer wants** is pushed to no one and never acknowledged. That costs nothing: its
   offers would have gone to no one either.
 - **A pull-only type's source** (`EAGER` off) pushes nothing, so no acknowledgement can come. It
@@ -2133,21 +2205,21 @@ it.
 **Open: a chunk that is never acknowledged,** as `seacast-lite.md` §5.1 names it. At
 `SOURCE_OFFERS = ACK` the source offers a chunk to the rest of its pool only at the chunk's
 acknowledgement, and a chunk has none while no holding naming it reaches the source and no copy of
-it times out in the window (§4.11). That happens when each of its chosen pushes was refused or
-skipped by projection, stays queued to a peer that does not read, or went with its connection
-before a holding or the timeout (`seacast-lite.md` §8.1). A refused or skipped push to a relation peer,
-or to a fallback link where the chunk's colour has no relation, is offered to that peer instead
-(above); one to any other link, which only a striping source pushes, is forgotten (`unpush`, as
-`seacast-lite.md` §5.2). A holding naming the chunk comes once a peer that holds a copy claims it to
-the source: a copy delivered before its connection closed and forwarded, a rebuilt copy, or a
-decode claim, which names every chunk of a coded group (§4.2, §4.6). Until then the source offers
-the chunk only once a peer has asked for it and the source's answer is acknowledged: a peer
-offered the chunk in place of its push, at a join (`join_push`, §4.1) or, for a type whose
-`ANNOUNCE_EXTRA` is `SAMPLE`, by heartbeat gossip outside its relations (§4.8), or a peer that asks
-without an offer, by the source's custody or as a routed request (§4.5, §4.10). No rule bounds
-that wait within the group's lifetime. An implementation may count a connection's close as the
-timeout of each copy still in flight on it (§4.11), which acknowledges the chunk at the close. At
-`PUBLISH` the chunk is offered at publish.
+it times out in the window (§4.11). That happens when each of its chosen pushes was
+refused or skipped by projection, stays queued to a peer that does not read, or went with its
+connection before a holding or the timeout (`seacast-lite.md` §8.1). A refused or skipped push to a
+relation peer, or to a fallback link where the chunk's colour has no relation, is offered to that
+peer instead (above). A refused or skipped push to any other link, which only a striping source
+pushes, is forgotten (`unpush`, as `seacast-lite.md` §5.2). A holding naming the chunk comes once a
+peer that holds a copy claims it to the source: a copy delivered before its connection closed and
+forwarded, a rebuilt copy, or a decode claim, which names every chunk of a coded group (§4.2,
+§4.6). Until then the source offers the chunk only once a peer has asked for it and the source's
+answer is acknowledged: a peer offered the chunk in place of its push, at a join (`join_push`,
+§4.1) or, for a type whose `ANNOUNCE_EXTRA` is `SAMPLE`, by heartbeat gossip outside its relations
+(§4.8), or a peer that asks without an offer, by the source's custody or as a routed request
+(§4.5, §4.10). No rule bounds that wait within the group's lifetime. An implementation may count a
+connection's close as the timeout of each copy still in flight on it (§4.11), which acknowledges
+the chunk at the close. At `PUBLISH` the chunk is offered at publish.
 
 **A source's links in a family it does not custody.** A proposer holds every column of its block but
 custodies few of them (§1.3), and no rule forms a relation in a family a node has no duty in. A
@@ -2179,7 +2251,7 @@ names every chunk before any has left can come only from the source.
   it at its acknowledgement (above), for every object type a source pushes, and the holding then
   goes to the suppression scope, as a forwarding node's does when a chunk arrives (§4.2).
 - **A pushed peer.** Before its first push to a peer, the source sends the peer a holding naming
-  that chunk, urgent, so that the holding goes just ahead of the push; it does so once per peer,
+  that chunk, urgent, so that the holding goes just ahead of the push. It does so once per peer,
   whether or not the queue admitted either (`led`).
 - **Per group.** The rule is per group, so a proposer paces the holding of each column group it
   publishes.
@@ -2190,7 +2262,7 @@ names every chunk before any has left can come only from the source.
   publish it, and its first holding names what it holds, which is what lets its peers skip it.
 
 **Merging the source's holdings** (`MERGE_HOLDINGS`, §4.2, permitted). v0.4 allows holdings that
-would leave together to be merged into one; here a holding still in the source's queue takes the
+would leave together to be merged into one. Here a holding still in the source's queue takes the
 newer chunks instead of a second holding going out.
 
 **Open: fewer holdings.** Keeping the source's holdings back for a set time, or sending them to
@@ -2235,7 +2307,7 @@ type (X3).
 
 ### 4.9 The window's projection, per object type
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.9.*
+*The reasons and the history behind this section are in §4.9 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def projected(p, g):                                           # [c12] seacast-lite.md §7.2, read per object type
@@ -2252,7 +2324,7 @@ false: every index is needed, and nothing is projected.
 
 ### 4.10 A sampler pulls
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.10.*
+*The reasons and the history behind this section are in §4.10 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def sample(g, bits):                                   # at block arrival: the application's draw, never narrowed to
@@ -2306,7 +2378,7 @@ a claim's probe, which keeps its own (§4.6). Under the alarm option the member'
 claimant takes the probe's promise too (§4.6), which the option, having no code block here, starts.
 
 **One sample per peer.** A peer is asked for at most one sample of a block, so that no peer learns
-more than one of the node's samples; §8 gives the reasons, selective disclosure first.
+more than one of the node's samples. §8 gives the reasons, selective disclosure first.
 
 **The WANT is standing:** the peer answers from what it holds and, for the rest, when the chunks
 arrive (§4.5), so the WANT may go out at block arrival, before any cell has reached the custodian;
@@ -2327,7 +2399,7 @@ to the second phase: the peer asked is parked for the group, and the sample is d
 peer that has not been asked for one, a link of ordinary custody that serves it while one is left, a
 routed request through another link after, a peer of high custody last, each with a short wait
 `SAMPLE_RETRY2`. At most `SAMPLE_OUTSTANDING` such asks are in flight per block, counted across the
-block's sampled types; `SAMPLE_OUTSTANDING` is a setting of the node, not of a type. When a
+block's sampled types. `SAMPLE_OUTSTANDING` is a setting of the node, not of a type. When a
 second-phase ask's wait ends, its slot frees. If that ask's sample is still missing and its group
 has not expired, the sample's ask of its next peer takes the slot first, when a peer is left to ask.
 The block's held samples are then tried in the order they were held while room is left, even when
@@ -2336,14 +2408,13 @@ first phase (no link of ordinary custody not yet asked serves it, and none route
 declared then, and goes to the second phase after the same wait. The hunt for a sample ends when it
 arrives, when no link is left to ask (each has been asked for a sample, is parked for the group, or
 neither serves the sample nor forwards) or when the group expires, so an unavailable block costs a
-bounded number of asks. Where the
-binding offers a fetch from a node that is not a link (§7), the second phase MAY use it before a
-routed request, under the same rule: one sample per node.
+bounded number of asks. Where the binding offers a fetch from a node that is not a link (§7), the
+second phase MAY use it before a routed request, under the same rule: one sample per node.
 
 **Routed sample requests** `[D12]`: a routed request is a sample request with a hop limit. Where no
 link serves a sample, from the first phase on, the WANT goes as a routed request, `hops` set to
 `ROUTE_HOPS`, to a link with duty `FORWARD` that does not serve it, the nearest to the sample's
-family where routing neighbours are kept (§1.3); each node on the way answers from what it holds
+family where routing neighbours are kept (§1.3). Each node on the way answers from what it holds
 and passes the request one step on (§4.5, `route_want`). The default is one forwarding step
 (`ROUTE_HOPS` = 1), two hops: the first hop asks a link of its own that serves the sample. A larger
 limit lets the request travel further where one step does not reach a custodian, within each
@@ -2353,8 +2424,8 @@ the node before it wants it, not who sampled it; so a node spreads its samples o
 paths, one sample per first hop (one sample per peer, above).
 
 **The verdict** is the application's, as are the sample's size and when it decides: a sample that
-has not arrived by then is missing, whether no peer had it or none could be reached, and the
-coverage floor and the routed requests are what make the second case rare. LossyDAS's and
+has not arrived by then is missing, whether no peer had it or none could be reached. The coverage
+floor and the routed requests are what make the second case rare. LossyDAS's and
 IncrementalDAS's verdicts are the form this section expects: a sample of `S` passes with at most
 `L` missing, and a failed one is extended, never redrawn, and its new samples are declared as in
 the first phase (§4.6's `REPAIR_SAMPLE` steps likewise). The draw is never narrowed to the columns
@@ -2363,7 +2434,7 @@ slot, or PeerDAS's eight columns.
 
 ### 4.11 The window, in bytes
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.11.*
+*The reasons and the history behind this section are in §4.11 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 W_BYTES = W * CHUNK_BYTES             # seacast-lite.md's W slots of CHUNK_BYTES: the payload's capacity is unchanged  [c14, X3]
@@ -2453,7 +2524,7 @@ slots of `CHUNK_BYTES`, so the payload's cells see the same capacity as before. 
 besides the unit. The writer chooses the entry before taking room, since the room depends on the
 chunk, and control takes no room. And an empty window always admits one chunk, so a chunk larger
 than the window is not stuck. `rarest` and `projected` (§4.9) are as before, and `filter_entry` is
-§4.6's; `wire_size(p, entry)` (§3) is the binding's: the bytes the entry's chunk takes on the wire
+§4.6's. `wire_size(p, entry)` (§3) is the binding's: the bytes the entry's chunk takes on the wire
 to `p`, with the header that a first push of a cell's group carries on the libp2p stream binding in
 form (b) (`seacast-bindings.md` §1.6, §2.3).
 
@@ -2499,7 +2570,7 @@ cancel, projection and §4.12's order act on it.
 
 ### 4.12 Which entry goes next
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.12.*
+*The reasons and the history behind this section are in §4.12 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def choose(q) -> int:                 # the normal entry the writer sends next (§4.11)
@@ -2527,14 +2598,14 @@ holds pushes of chunks that the node held before any peer (`own_chunk`), the wri
 those pushes, across the whole queue and past offers and answers. With card 9 it takes the rarest,
 the earliest on a tie. Without card 9 it takes the earliest.
 
-**The writer can send answers before pushes** (`ANSWERS_FIRST`, an option, off). With the option
-on, the writer chooses among queued answers after the node's own chunks and before any other push,
-by the same rule of rarity and queue order. The option is the one to try where answers wait behind
-long runs of pushes.
+**The writer can send answers before pushes.** The option `ANSWERS_FIRST` turns this on, and it is
+off. With the option on, the writer chooses among queued answers after the node's own chunks and
+before any other push, by the same rule of rarity and queue order. Try this option where answers
+wait behind long runs of pushes.
 
 ### 4.13 The ask window follows the uplink
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §4.13.*
+*The reasons and the history behind this section are in §4.13 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 ```python
 def ask_scale() -> float:
@@ -2545,22 +2616,26 @@ def ask_scale() -> float:
 IWANT_WINDOW = IWANT_WINDOW * ask_scale()      # 200 ms at 50 Mbps and above, 1 s at 10 Mbps
 ```
 
-**The ask window stretches as the uplink falls.** `seacast-lite.md` puts two clocks on an ask (§6.1
-there). At `IWANT_WINDOW` (200 ms) plus `RETRY_SLACK` after the ask, its retry asks an announcer,
-an untried one first, if the chunk is still missing, under the retry's checks (`retry_offer`). The
-ask's promise, from its write, parks the asked peer for the group if it is still open after
-`PROMISE` (400 ms). Here the ask window stretches in proportion as the node's own uplink falls
-below `ASK_UPLINK`, and stays as `seacast-lite.md` set it above it. The promise does not change.
-- **Whose uplink:** it is the asker's own, the one figure a node is configured with (card 14 sizes
-  its window from it, card 17 its push degree). The asked peer's link is not known; a home node
-  asking a datacenter peer waits longer than it needs to before moving on, which costs time only
-  when that peer does not answer.
-- **The floor** is `seacast-lite.md`'s value: at 50 Mbps and above the ask window is `seacast-lite.md`'s.
-- **The promise stays at 400 ms**, so a peer that does not answer is still parked as soon as in
-  `seacast-lite.md`, and the asker moves on from it later only by the window. A slow honest peer can
-  now be parked before the asker has moved on from it (the promise is shorter than the window below
-  25 Mbps). A promise per peer that follows its observed answer times is permitted as local policy
-  (§8).
+**The ask window stretches as the uplink falls.** `seacast-lite.md` puts two clocks on an ask, in
+its §6.1. The first clock is the retry. If the chunk is still missing `IWANT_WINDOW` (200 ms) plus
+`RETRY_SLACK` after the ask, the retry asks an announcer, an untried one first, and the retry's
+checks apply (`retry_offer`). The second clock is the ask's promise. It starts when the ask is
+written, and if the promise is still open after `PROMISE` (400 ms), the node parks the asked peer
+for the group.
+This document stretches the ask window when the node's own uplink is below `ASK_UPLINK`, by the
+factor `ASK_UPLINK / UPLINK`. At `ASK_UPLINK` and above, the window stays as `seacast-lite.md` sets
+it. The promise does not change.
+- **The uplink is the asker's own.** It is the one figure a node is configured with: card 14 sizes
+  the node's window from it, and card 17 its push degree. The node does not know the asked peer's
+  link. So a home node that asks a datacenter peer waits longer than it needs to before it moves
+  on. This costs time only when that peer does not answer.
+- **The floor is `seacast-lite.md`'s value.** At 50 Mbps and above, the ask window is the one
+  `seacast-lite.md` sets.
+- **The promise stays at 400 ms.** So a peer that does not answer is parked as early as in
+  `seacast-lite.md`. Only the longer window makes the asker move on from it later than in
+  `seacast-lite.md`. Below 25 Mbps the promise is shorter than the window, so a slow honest peer can
+  now be parked before the asker has moved on from it. A promise per peer that follows the peer's
+  observed answer times is permitted as local policy (§8).
 
 ## 5. What carries over from `seacast-lite.md` unchanged
 
@@ -2586,7 +2661,7 @@ below `ASK_UPLINK`, and stays as `seacast-lite.md` set it above it. The promise 
 | §7.2 `projected` | §4.9 | reads the type's K; off for a type without a code |
 | §8.2 limits | §6.3 | plus relations and groups per slot |
 
-**The versions carried.** Each later version of `seacast-lite.md` is carried into this document; the
+**The versions carried.** Each later version of `seacast-lite.md` is carried into this document. The
 list of versions, with what each brought and when it was carried, is in
 [`seacast-decisions.md`](seacast-decisions.md) ("The versions of `seacast-lite.md` carried").
 
@@ -2594,7 +2669,7 @@ list of versions, with what each brought and when it was carried, is in
 
 ### 6.1 `seacast-lite.md` as a setting
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §6.1.*
+*The reasons and the history behind this section are in §6.1 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 | notion here | in `seacast-lite.md` |
 |---|---|
@@ -2613,7 +2688,7 @@ list of versions, with what each brought and when it was carried, is in
 
 **Five differences in the rules, which no recorded cell exercises.**
 - *A source with an empty mesh.* A source with no mesh peer for the payload offers its chunks to its
-  links whose interest holds them, and owes them a refused push (§4.7, `source_pool`); below
+  links whose interest holds them, and owes them a refused push (§4.7, `source_pool`). Below
   `STRIPE_UPLINK` it also pushes to them, as a column's source does with no relation in the family.
   `seacast-lite.md`'s source offers to its mesh only and, below `STRIPE_UPLINK`, pushes to it only: with
   an empty mesh it offers nothing at publish, a slower one makes no push, and its chunks enter its
@@ -2632,7 +2707,7 @@ list of versions, with what each brought and when it was carried, is in
   (`seacast-bindings.md` §4), where `seacast-lite.md` records a valid structured id in an IHAVE as
   an offer, which can draw an ask under its §4.4's checks. No recorded cell names an id in an IHAVE.
 - *An id asked twice in one frame.* Here it is answered once and charged once against the stock
-  limit of three answers per id (§4.5); `seacast-lite.md`'s `on_iwant` charges each repeat. The recorded
+  limit of three answers per id (§4.5). `seacast-lite.md`'s `on_iwant` charges each repeat. The recorded
   cells did not move with it.
 - *A link that has not joined the type.* Here an offer, a WANT, a GRAFT or a PRUNE for an object
   type the link has not joined is ignored (§2). In this setting every link has joined the payload's
@@ -2659,7 +2734,7 @@ document runs its own `defer`), and `push-deep`, the `push` cell with the earlie
 
 ### 6.2 The five designs as settings
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §6.2.*
+*The reasons and the history behind this section are in §6.2 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 | setting | object types | `M` | interest | duty | announce extra | repair | start delay | what it tests |
 |---|---|---|---|---|---|---|---|---|
@@ -2670,8 +2745,8 @@ document runs its own `defer`), and `push-deep`, the `push` cell with the earlie
 | FullDAS sampling | column | 1 | DECLARED | NONE | none | none | 0 | interest without duty: a standing WANT per sample, retried at another link (§4.10); the custodians' serving load |
 
 **All five run in the toy** (`toy/run.py --doc seacast --setting t4|c|custody|rows`, custody with
-`--samplers` for the sampling row). Each setting is a settings file for the toy, and the invariants
-the toy checks for every setting (`toy/invariants.py`) are these: every node completes its interest
+`--samplers` for the sampling row). Each setting is a settings file for the toy. The invariants the
+toy checks for every setting (`toy/invariants.py`) are these: every node completes its interest
 given a source; nothing is pushed outside interest; upload stays within the duty bounds; a claim
 whose probe goes unanswered is detected; one cell fills both groups; the tier 4 setting reproduces
 its own recorded cells (§6.1). All six are checked: the first three on every run, the claim and
@@ -2679,7 +2754,7 @@ cross-fill ones under the row setting, the last by `check.py --doc seacast`.
 
 ### 6.3 Parameters, limits and constants
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §6.3.*
+*The reasons and the history behind this section are in §6.3 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 | name | per | meaning | status |
 |---|---|---|---|
@@ -2743,7 +2818,7 @@ cross-fill ones under the row setting, the last by `check.py --doc seacast`.
 
 ## 7. Bindings `[D1]`
 
-*The reasons and history behind this section: [`seacast-rationale.md`](seacast-rationale.md), its §7.*
+*The reasons and the history behind this section are in §7 of [`seacast-rationale.md`](seacast-rationale.md).*
 
 The protocol is defined on its own messages (§2). A **binding** carries them between two nodes. The
 bindings, their bytes and the rules that hold on one binding only are in
