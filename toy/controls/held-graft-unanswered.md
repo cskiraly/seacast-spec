@@ -1,8 +1,8 @@
 # Control: a GRAFT for a held relation unanswered
 
-`seacast.md` §4.1's functions as they stood before 2026-11-09, kept for `graft_check.py --doc
-... --diverged`: a GRAFT for a relation its receiver already holds goes unanswered, so ends that
-disagree stay apart. The check must fail on it.
+This file keeps `seacast.md` §4.1's functions as they stood before 2026-11-09, for
+`graft_check.py --doc ... --diverged`. In them, a GRAFT for a relation its receiver already holds
+goes unanswered, so ends that disagree stay apart. The check must fail on it.
 
 ```python
 def on_join(p, j: Join):

@@ -1,8 +1,8 @@
 # Control: a JOIN lost at a full queue
 
-`seacast.md` §4.1's functions as they stood on 2026-11-04 with the GRAFT answered but before a
-JOIN was owed, kept for `graft_check.py --doc`: a JOIN that a full queue refused was lost, so a link
-can fail to form. The check must fail on it.
+This file keeps `seacast.md` §4.1's functions as they stood on 2026-11-04, with the GRAFT answered
+but before a JOIN was owed, for `graft_check.py --doc`. In them, a JOIN that a full queue refused
+was lost, so a link can fail to form. The check must fail on it.
 
 ```python
 def on_join(p, j: Join):

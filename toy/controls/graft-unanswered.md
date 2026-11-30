@@ -1,8 +1,8 @@
 # Control: an answered GRAFT not yet in the text
 
-`seacast.md` §4.1's functions as they stood before 2026-11-04, kept for `graft_check.py --doc`:
-a GRAFT's sender recorded nothing, so the two ends of a relation can disagree at rest. The check must
-fail on it.
+This file keeps `seacast.md` §4.1's functions as they stood before 2026-11-04, for
+`graft_check.py --doc`. In them, a GRAFT's sender recorded nothing, so the two ends of a relation
+can disagree at rest. The check must fail on it.
 
 ```python
 def on_join(p, j: Join):
